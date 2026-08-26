@@ -1,0 +1,346 @@
+# Project Management MVP implementation plan
+
+## Plan status
+
+- Part 1 is documentation and approval only.
+- Parts 2-10 must be completed in order unless the user explicitly changes the sequence.
+- Stop for user approval after Part 1 and after the Part 5 database proposal.
+- Check an item only after the implementation and its relevant tests pass.
+
+## Product decisions proposed for approval
+
+These defaults turn the requirements into an implementable MVP while avoiding extra features:
+
+- The board always has exactly five columns. Their order is fixed; their names are editable.
+- A card has only `title` and `details`. A user can create, edit, delete, reorder, and move cards.
+- The AI can create, edit, reorder, and move one or more cards. It cannot delete cards.
+- AI board changes are validated and applied atomically as part of the chat request, without a separate confirmation screen. The response tells the user what changed.
+- Chat messages are persisted per user. Only a bounded recent history is sent to the model so prompts cannot grow without limit.
+- AI responses are non-streaming for the MVP because the complete Structured Output must be validated before any board mutation is committed.
+- Authentication uses the fixed `user` / `password` credentials and a signed, HTTP-only, same-site session cookie. All board and chat APIs require the authenticated user.
+- The application uses one same-origin FastAPI service: `/api/*` serves JSON and `/` serves the statically exported Next.js frontend. CORS is not needed.
+- SQLite data lives outside the application image in a Docker volume so it survives container recreation.
+
+## Scope boundaries
+
+The MVP does not include registration, password reset, multiple boards per user, adding/removing/reordering columns, card fields beyond title/details, attachments, labels, due dates, assignments, archive, search, filters, collaboration, notifications, or AI-initiated deletion.
+
+## Engineering and test policy
+
+- Use current stable dependencies at implementation time and commit reproducible lockfiles (`package-lock.json` and `uv.lock`).
+- Keep secrets out of source control, images, client bundles, test output, and application logs.
+- Unit and integration tests must be deterministic and must not call OpenRouter. A separate explicitly invoked live connectivity test may use the real key.
+- Backend tests use a temporary SQLite database. Tests must never modify the developer database.
+- Browser tests cover critical user journeys against the real FastAPI-served static build.
+- Each part must leave all earlier automated checks passing.
+- When a failure occurs, record or demonstrate the root cause before changing the implementation.
+
+## Part 1: Plan
+
+### Tasks
+
+- [x] Review the root `AGENTS.md` and the original high-level plan.
+- [x] Inspect the existing frontend structure, behavior, dependencies, and tests.
+- [x] Expand Parts 2-10 into implementation checklists with tests and success criteria.
+- [x] Add `frontend/AGENTS.md` describing the existing frontend and its constraints.
+- [x] Document recommended MVP decisions and explicit out-of-scope items.
+- [ ] Obtain user approval for this plan and the proposed product decisions.
+
+### Tests
+
+- [x] Confirm every business requirement is assigned to an implementation part.
+- [x] Confirm every implementation part includes tests and measurable success criteria.
+- [x] Confirm the plan contains approval gates before implementation and database work.
+
+### Success criteria
+
+- [x] Another agent can implement each part without having to invent product behavior.
+- [x] The existing frontend is accurately documented.
+- [ ] The user approves the plan.
+
+## Part 2: Docker and backend scaffolding
+
+### Tasks
+
+- [ ] Create a minimal Python project in `backend/` using `pyproject.toml`, `uv`, and a committed `uv.lock`.
+- [ ] Add a small FastAPI application with `GET /api/health` returning a stable JSON response.
+- [ ] Serve a temporary static HTML page at `/` that calls `/api/health` and renders the result.
+- [ ] Add backend configuration for host, port, database path, session secret, and OpenRouter key without loading secrets into frontend code.
+- [ ] Add a multi-stage Dockerfile that builds frontend assets when needed and runs FastAPI as the final process.
+- [ ] Add `.dockerignore` entries for dependencies, build output, databases, logs, caches, tests, Git metadata, and `.env`.
+- [ ] Add Docker Compose configuration for the application, `.env`, port mapping, health check, and persistent `/data` volume.
+- [ ] Add `scripts/start.ps1` and `scripts/stop.ps1` for Windows.
+- [ ] Add `scripts/start.sh` and `scripts/stop.sh` for macOS/Linux.
+- [ ] Make every start script build/start the same Compose service and every stop script stop it without deleting persisted data.
+- [ ] Update `backend/AGENTS.md` and `scripts/AGENTS.md` to describe the resulting code.
+- [ ] Keep the root README limited to prerequisites, start/stop commands, URL, credentials, and test commands.
+
+### Tests
+
+- [ ] Unit test the health endpoint response and status code.
+- [ ] Integration test `/` and its call to `/api/health` through FastAPI.
+- [ ] Build the Docker image from a clean context.
+- [ ] Start the container, wait for its health check, verify `/` and `/api/health`, then stop it.
+- [ ] Exercise the PowerShell scripts on Windows and syntax-check the shell scripts; exercise shell scripts when a Unix shell is available.
+- [ ] Verify `.env` and `OPENROUTER_API_KEY` are absent from the image history and served assets.
+
+### Success criteria
+
+- [ ] One documented command starts the app locally in Docker on each supported platform.
+- [ ] `http://localhost:<port>/` displays the temporary page and a successful API result.
+- [ ] Stopping and starting the service is repeatable and does not delete the data volume.
+- [ ] The final container has one FastAPI runtime process and does not require Node.js at runtime.
+
+## Part 3: Serve the existing frontend
+
+### Tasks
+
+- [ ] Reproduce the existing Vitest hang, identify its root cause with evidence, and fix only that cause before extending the suite.
+- [ ] Configure Next.js with `output: "export"` so `next build` produces static assets.
+- [ ] Ensure all frontend behavior is compatible with a static export; do not add Next.js server routes or Server Actions.
+- [ ] Copy the exported frontend into the final Docker image and have FastAPI serve it at `/` after `/api/*` routes are registered.
+- [ ] Preserve the existing visual design, responsive horizontal board layout, five columns, dummy data, rename/add/delete/move behavior, and keyboard labels.
+- [ ] Replace floating `latest` dependency declarations with explicit, current stable versions while retaining the lockfile.
+- [ ] Keep API requests relative to the current origin so local Docker needs no CORS configuration.
+- [ ] Add a frontend integration-test setup for the production static build.
+
+### Tests
+
+- [ ] Run frontend type checking, linting, unit tests, and production static export.
+- [ ] Unit test reducer behavior for renaming, adding, deleting, moving, and same-column ordering.
+- [ ] Component test rendering, form validation, rename, add, delete, and drag completion behavior.
+- [ ] Integration test that FastAPI serves `index.html`, Next.js assets, and `/api/health` from the same container.
+- [ ] Browser test the core board workflows at desktop and compact widths.
+- [ ] Verify there are no unexpected browser-console or hydration errors.
+
+### Success criteria
+
+- [ ] The existing demo board is available at `/` from the Docker container.
+- [ ] Direct static asset requests succeed and unknown static paths return an appropriate 404.
+- [ ] The board remains usable on desktop and small screens.
+- [ ] All frontend and container checks pass from a clean checkout.
+
+## Part 4: Fixed-credential sign-in
+
+### Tasks
+
+- [ ] Add `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/session`.
+- [ ] Accept only the exact MVP credentials `user` and `password`.
+- [ ] Store authenticated identity in a signed, HTTP-only, same-site cookie; do not put credentials or the session secret in client storage.
+- [ ] Return generic login errors that do not reveal which credential was wrong.
+- [ ] Protect all non-health APIs with one reusable current-user dependency.
+- [ ] Add a polished login screen, loading state while session status is checked, invalid-credential feedback, and logout control.
+- [ ] Prevent the board from rendering until the session endpoint confirms authentication.
+- [ ] Return the user to login when an API request reports an expired or invalid session.
+
+### Tests
+
+- [ ] Backend tests cover successful login, rejected username/password combinations, session lookup, logout, cookie attributes, and protected-route rejection.
+- [ ] Frontend tests cover initial session loading, login validation, error feedback, successful board display, logout, and session expiry.
+- [ ] Browser tests prove direct navigation shows login, invalid credentials fail, valid credentials reveal the board, refresh retains the session, and logout hides the board.
+- [ ] Verify no credential or secret appears in local storage, session storage, URLs, logs, or static assets.
+
+### Success criteria
+
+- [ ] An unauthenticated visitor cannot read or mutate board data through the UI or APIs.
+- [ ] `user` / `password` can sign in and sign out reliably.
+- [ ] Authentication survives a page refresh while the cookie remains valid.
+
+## Part 5: Database model proposal and approval
+
+### Tasks
+
+- [ ] Define the schema in `docs/database-schema.json` before writing database code.
+- [ ] Document the rationale and lifecycle in `docs/DATABASE.md`.
+- [ ] Model users so additional users can be added later while retaining exactly one board per user.
+- [ ] Model boards, five ordered columns, and ordered cards with stable IDs and foreign keys.
+- [ ] Model persisted, ordered chat messages owned by the authenticated user.
+- [ ] Include field types, nullability, defaults, uniqueness, indexes, foreign keys, delete behavior, and ordering constraints in the JSON.
+- [ ] Define idempotent startup behavior: create a missing database/schema and seed the MVP user, board, five columns, and dummy cards only when absent.
+- [ ] Define transaction rules for card moves and multi-operation AI updates.
+- [ ] Define the persistent database path and Docker volume behavior.
+- [ ] Define a simple schema-version mechanism; do not add a migration framework unless the approved design requires one.
+- [ ] Obtain explicit user approval of the schema before Part 6.
+
+### Proposed logical model
+
+- `users`: identity, unique username, password hash, timestamps.
+- `boards`: one board per user via a unique `user_id`, title, timestamps.
+- `columns`: board ownership, editable title, fixed unique position `0..4`.
+- `cards`: column ownership, title, details, ordered position, timestamps.
+- `chat_messages`: user ownership, role, content, creation order/time.
+
+### Tests
+
+- [ ] Validate `database-schema.json` as JSON in an automated documentation check.
+- [ ] Review the schema against every API operation and AI mutation required later.
+- [ ] Walk through create, edit, delete, cross-column move, same-column reorder, and multi-card AI-update transactions on paper.
+- [ ] Confirm ownership can be enforced from authenticated user to every board, card, and message.
+
+### Success criteria
+
+- [ ] The schema supports all MVP operations, stable ordering, and future users without supporting multiple boards per user.
+- [ ] Initialization cannot duplicate seed data.
+- [ ] The persistence and transaction behavior is unambiguous.
+- [ ] The user approves the database design.
+
+## Part 6: Persistent backend API
+
+### Tasks
+
+- [ ] Implement the approved SQLite model and connection lifecycle with foreign-key enforcement enabled.
+- [ ] Create the database and schema automatically when the configured file is missing.
+- [ ] Seed the MVP user and default board idempotently.
+- [ ] Integrate authentication with the seeded user record while preserving the fixed credentials.
+- [ ] Implement `GET /api/board` returning the authenticated user's ordered, nested board.
+- [ ] Implement column rename, card create, card edit, card delete, and card move/reorder endpoints.
+- [ ] Validate title/details length and reject empty titles consistently with the frontend.
+- [ ] Recalculate positions transactionally so every column has contiguous, deterministic card ordering.
+- [ ] Scope every read and mutation through the authenticated user; never trust a client-provided user ID.
+- [ ] Use consistent JSON errors and appropriate `401`, `404`, `409`, and `422` responses.
+
+### Tests
+
+- [ ] Repository tests cover empty-database creation, idempotent seeding, foreign keys, uniqueness, and ordering.
+- [ ] API tests cover the successful board read and every mutation.
+- [ ] API tests cover invalid IDs, invalid fields, missing authentication, and attempts to access another user's records.
+- [ ] Transaction tests prove failed moves and failed multi-step writes leave the original board unchanged.
+- [ ] Restart integration test proves data survives application and container restart.
+- [ ] Run tests against isolated temporary database files.
+
+### Success criteria
+
+- [ ] All required board operations are available through authenticated APIs.
+- [ ] Responses always return columns and cards in their persisted order.
+- [ ] Invalid or unauthorized requests cannot partially mutate the database.
+- [ ] A missing database is created and seeded; an existing database is preserved.
+
+## Part 7: Connect the frontend to the backend
+
+### Tasks
+
+- [ ] Replace `initialBoard` as the runtime source of truth with `GET /api/board`.
+- [ ] Retain dummy data only as backend seed data and reducer/test fixtures.
+- [ ] Add typed, minimal API helpers for board reads and mutations.
+- [ ] Connect column rename and card create, edit, delete, move, and reorder actions to their APIs.
+- [ ] Add a focused card-edit dialog for title and details.
+- [ ] Keep drag-and-drop visually immediate, persist the move, and restore/refetch canonical state if persistence fails.
+- [ ] Refetch or use the mutation response after successful writes so UI state matches the database.
+- [ ] Add accessible loading, empty, validation, and recoverable error states without changing the established visual language.
+- [ ] Disable or serialize conflicting writes while a mutation for the same item is pending.
+
+### Tests
+
+- [ ] Frontend unit tests cover API success, validation failures, network failures, rollback, and expired sessions.
+- [ ] Backend/frontend integration tests cover every user-driven mutation and response shape.
+- [ ] Browser tests create, edit, delete, move, reorder, and rename; reload after each class of operation to prove persistence.
+- [ ] Browser tests confirm a failed API call reports an error and does not leave a false UI state.
+- [ ] Run the full frontend, backend, static-serving, and Docker suites.
+
+### Success criteria
+
+- [ ] Every board change is persisted and remains after browser and container restart.
+- [ ] The UI never silently diverges from the server after a failed request.
+- [ ] Card editing satisfies the root business requirement.
+- [ ] The existing board remains responsive and accessible.
+
+## Part 8: OpenRouter connectivity
+
+### Tasks
+
+- [ ] Add a small backend OpenRouter client using the configured `OPENROUTER_API_KEY` and model `openai/gpt-oss-120b`.
+- [ ] Keep the API key exclusively on the server and fail startup or the AI endpoint with a clear configuration error when it is unavailable.
+- [ ] Configure explicit timeouts and concise handling for authentication, rate-limit, timeout, provider, and malformed-response errors.
+- [ ] Add an explicit live connectivity command that asks `2+2` and verifies a correct answer.
+- [ ] Keep the live test separate from the default deterministic test suite and avoid printing request headers or the key.
+
+### Tests
+
+- [ ] Unit test request construction and each mapped error using a mocked HTTP transport.
+- [ ] Test missing-key behavior without making a network call.
+- [ ] Run the explicit `2+2` live test once with the project `.env` and record only pass/fail, model, and non-secret response metadata.
+- [ ] Verify the key is absent from browser traffic, static assets, container image, and logs.
+
+### Success criteria
+
+- [ ] The backend receives a valid answer from `openai/gpt-oss-120b` through OpenRouter.
+- [ ] Ordinary tests are fast, deterministic, offline, and free of model charges.
+- [ ] Provider failures produce controlled application errors and never mutate the board.
+
+## Part 9: Structured AI board operations
+
+### Tasks
+
+- [ ] Add an authenticated `POST /api/chat` endpoint.
+- [ ] Load the authenticated user's current board on the server and include its JSON plus the user message and bounded recent conversation history in the prompt.
+- [ ] Define one strict Structured Output schema containing an assistant `message` and zero or more typed board operations.
+- [ ] Support only the approved AI operations: create card, edit card, move/reorder card, including multiple operations in one response.
+- [ ] Identify existing records by stable IDs supplied in the board context, not by title matching.
+- [ ] Request strict JSON Schema output and require providers that support the requested parameters.
+- [ ] Parse the response into backend models and validate record ownership, IDs, field constraints, target columns, positions, and operation count.
+- [ ] Apply all valid operations in one database transaction; apply none if any operation is invalid.
+- [ ] Persist the user and assistant messages in order after a successful response.
+- [ ] Return the assistant message, applied-operation summary, and canonical updated board.
+- [ ] Bound message length, history count, and operation count to control latency, cost, and accidental large mutations.
+- [ ] Treat model output as untrusted data and never expose a generic SQL/update mechanism to it.
+
+### Tests
+
+- [ ] Schema tests cover a text-only response and each allowed operation shape.
+- [ ] Prompt tests prove the current authenticated board and bounded history are included.
+- [ ] Mocked endpoint tests cover no-op chat, one operation, multiple operations, and same/cross-column moves.
+- [ ] Rejection tests cover malformed JSON, schema violations, hallucinated IDs, foreign-user IDs, invalid fields, excessive operations, and disallowed deletes.
+- [ ] Atomicity tests prove one invalid operation rolls back the complete operation set and chat write.
+- [ ] Provider-error tests prove the existing board and chat history remain consistent.
+- [ ] Run a small explicit live contract test for both a text-only request and a board-changing request against disposable test data.
+
+### Success criteria
+
+- [ ] Every AI response conforms to the strict application schema before use.
+- [ ] The AI can create, edit, move, and reorder multiple cards in one request.
+- [ ] The AI cannot access another user's data or perform an unapproved mutation.
+- [ ] Board changes and chat persistence are atomic and the endpoint returns canonical state.
+
+## Part 10: AI chat sidebar and final verification
+
+### Tasks
+
+- [ ] Add a visually integrated, responsive chat sidebar using the approved color scheme.
+- [ ] Show persisted conversation history, distinguish user/assistant messages, and keep the latest message visible.
+- [ ] Add an accessible composer with send, pending, validation, and retryable error states.
+- [ ] Prevent duplicate submissions while a request is pending.
+- [ ] Send messages to `/api/chat` and replace board state with the canonical board returned by a successful response.
+- [ ] Clearly summarize AI-applied changes in the conversation without adding a separate confirmation workflow.
+- [ ] Keep the board usable when the sidebar is open on desktop and provide a simple open/close treatment on compact screens.
+- [ ] Preserve conversation and board state across refresh and sign-in session restoration.
+- [ ] Update minimal README instructions and all directory `AGENTS.md` files to match the final code.
+- [ ] Complete a clean Docker build and final acceptance pass.
+
+### Tests
+
+- [ ] Component tests cover sidebar open/close, history, sending, pending state, text-only response, updated-board response, error, and retry.
+- [ ] Accessibility tests cover labels, focus movement, keyboard submission, focus return, and readable status announcements.
+- [ ] Browser tests cover natural-language create, edit, move, and multi-card requests, with page reload proving persistence.
+- [ ] Browser tests prove text-only chat leaves the board unchanged and provider failure preserves the current board.
+- [ ] Browser tests cover desktop and compact layouts with no unexpected console errors.
+- [ ] Run type checking, linting, all unit/integration/browser tests, production builds, Docker health checks, and secret scans from a clean checkout.
+
+### Success criteria
+
+- [ ] A signed-in user can manage the complete board manually or through chat.
+- [ ] AI board updates appear automatically and accurately without a page reload.
+- [ ] Board and chat history persist across refresh and container restart.
+- [ ] The app starts with the documented scripts and is ready for local use.
+- [ ] Every automated quality gate passes and the final UI is visually verified.
+
+## Requirements traceability
+
+- Sign in and logout: Part 4; persistence integration in Part 6.
+- One board per user: Parts 5-7.
+- Five fixed, renameable columns: Parts 3, 5-7.
+- Create, edit, delete, move, and reorder cards: Parts 3 and 6-7.
+- Dockerized local FastAPI + static Next.js app: Parts 2-3.
+- SQLite creation and persistence: Parts 5-7.
+- OpenRouter with `openai/gpt-oss-120b`: Part 8.
+- Board-aware Structured Outputs and conversation history: Part 9.
+- AI chat sidebar and automatic board refresh: Part 10.
