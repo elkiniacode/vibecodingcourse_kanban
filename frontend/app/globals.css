@@ -1,0 +1,173 @@
+:root {
+  --yellow: #ecad0a;
+  --blue: #209dd7;
+  --purple: #753991;
+  --navy: #032147;
+  --gray: #888888;
+  --ink: #172b46;
+  --paper: #ffffff;
+  --canvas: #f5f5f1;
+  --border: #e6e7e3;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--canvas); scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 88% 2%, rgb(236 173 10 / 8%), transparent 23rem),
+    var(--canvas);
+  font-family: "Aptos", "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+button, input, textarea { font: inherit; }
+button { color: inherit; }
+
+.app-shell { min-height: 100vh; }
+
+.topbar {
+  height: 68px;
+  padding: 0 clamp(22px, 3.5vw, 58px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgb(255 255 255 / 82%);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+}
+
+.brand {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--navy);
+  text-decoration: none;
+  font: 750 19px/1 "Aptos Display", "Segoe UI", sans-serif;
+  letter-spacing: -0.6px;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: white;
+  border-radius: 10px 10px 10px 3px;
+  background: var(--navy);
+  box-shadow: 4px 4px 0 var(--yellow);
+}
+
+.topbar-actions { display: flex; gap: 22px; align-items: center; color: #718096; }
+.avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e8def0; color: var(--purple); font-size: 11px; font-weight: 800; }
+
+.board-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 50px clamp(22px, 3.5vw, 58px) 30px;
+}
+
+.eyebrow { margin: 0 0 8px; color: var(--blue); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.4px; }
+h1 { margin: 0; color: var(--navy); font: 750 clamp(30px, 3vw, 44px)/1.1 "Aptos Display", "Segoe UI", sans-serif; letter-spacing: -1.7px; }
+.subtitle { margin: 10px 0 0; color: var(--gray); font-size: 15px; }
+.board-meta { display: flex; align-items: center; gap: 8px; padding-bottom: 4px; color: var(--gray); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--yellow); box-shadow: 0 0 0 4px rgb(236 173 10 / 14%); }
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(240px, 1fr));
+  align-items: start;
+  gap: 14px;
+  padding: 0 clamp(22px, 3.5vw, 58px) 48px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+}
+
+.column {
+  position: relative;
+  min-height: 430px;
+  padding: 0 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 52%);
+  transition: border-color 160ms, background 160ms;
+  scroll-snap-align: start;
+  overflow: hidden;
+}
+
+.column-over { border-color: rgb(32 157 215 / 55%); background: rgb(32 157 215 / 5%); }
+.column-accent { height: 3px; margin: 0 -10px; background: var(--yellow); }
+.column-accent[data-accent="1"] { background: var(--blue); }
+.column-accent[data-accent="2"] { background: var(--purple); }
+.column-accent[data-accent="3"] { background: #dd7e42; }
+.column-accent[data-accent="4"] { background: #43a37b; }
+
+.column-header { min-height: 61px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.column-title { padding: 8px 4px; border: 0; background: transparent; color: var(--navy); font: 750 13px/1.2 "Aptos Display", "Segoe UI", sans-serif; cursor: text; text-align: left; }
+.column-title:hover { color: var(--blue); }
+.column-tools { display: flex; align-items: center; }
+.count { min-width: 24px; height: 22px; padding: 0 7px; display: grid; place-items: center; border-radius: 11px; background: #edeeea; color: #7b8185; font-size: 11px; font-weight: 750; }
+.icon-button { width: 29px; height: 29px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; cursor: pointer; }
+.icon-button:hover { background: #eceeea; }
+.decorative { color: #9aa0a4; }
+.confirm { color: var(--blue); }
+.rename-form { display: flex; align-items: center; min-width: 0; }
+.rename-form input { width: 130px; padding: 7px 8px; border: 1px solid var(--blue); border-radius: 7px; color: var(--navy); background: white; font-weight: 700; outline: 3px solid rgb(32 157 215 / 10%); }
+
+.card-list { display: flex; flex-direction: column; gap: 9px; min-height: 10px; }
+.task-card {
+  position: relative;
+  padding: 15px 15px 13px;
+  border: 1px solid #e9e8e2;
+  border-radius: 11px;
+  background: var(--paper);
+  box-shadow: 0 3px 10px rgb(3 33 71 / 4%);
+  cursor: grab;
+  touch-action: none;
+  transition: box-shadow 160ms, transform 160ms, border-color 160ms;
+}
+.task-card:hover { border-color: #d7d8d3; box-shadow: 0 8px 20px rgb(3 33 71 / 8%); transform: translateY(-1px); }
+.task-card:focus-visible { outline: 3px solid rgb(32 157 215 / 25%); outline-offset: 2px; }
+.task-card.is-dragging { opacity: 0.24; }
+.drag-overlay { width: 260px; transform: rotate(2deg); box-shadow: 0 18px 40px rgb(3 33 71 / 20%); cursor: grabbing; }
+.card-topline { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.task-index { color: var(--blue); font-size: 9px; font-weight: 850; letter-spacing: 1.1px; }
+.grip { color: #c4c6c4; opacity: 0; transition: opacity 150ms; }
+.task-card:hover .grip, .task-card:focus .grip { opacity: 1; }
+.task-card h2 { margin: 0; color: var(--navy); font: 720 14px/1.35 "Aptos Display", "Segoe UI", sans-serif; letter-spacing: -0.2px; }
+.task-card p { margin: 7px 0 0; color: var(--gray); font-size: 12px; line-height: 1.45; }
+.delete-button { display: inline-flex; align-items: center; gap: 5px; margin: 12px 0 0 auto; padding: 4px 0; border: 0; background: transparent; color: #a1a2a1; font-size: 10px; font-weight: 700; cursor: pointer; opacity: 0; transition: color 150ms, opacity 150ms; }
+.task-card:hover .delete-button, .delete-button:focus-visible { opacity: 1; }
+.delete-button:hover { color: #c44747; }
+
+.add-card-button { width: 100%; display: flex; align-items: center; gap: 7px; margin-top: 10px; padding: 10px 8px; border: 0; border-radius: 8px; background: transparent; color: #7f878c; font-size: 12px; font-weight: 700; cursor: pointer; }
+.add-card-button:hover { color: var(--blue); background: rgb(32 157 215 / 7%); }
+.add-card-form { margin-top: 10px; padding: 13px; border: 1px solid #dedfd9; border-radius: 10px; background: white; box-shadow: 0 8px 24px rgb(3 33 71 / 8%); }
+.add-card-form label { display: block; margin-bottom: 11px; color: #777f82; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; }
+.add-card-form input, .add-card-form textarea { width: 100%; display: block; margin-top: 5px; padding: 9px 10px; border: 1px solid #dfe0dc; border-radius: 7px; background: #fafaf8; color: var(--ink); font-size: 12px; line-height: 1.4; outline: 0; resize: vertical; }
+.add-card-form input:focus, .add-card-form textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgb(32 157 215 / 10%); }
+.form-actions { display: flex; justify-content: space-between; gap: 7px; }
+.cancel-button, .submit-button { min-height: 34px; padding: 0 11px; border: 0; border-radius: 7px; font-size: 11px; font-weight: 800; cursor: pointer; }
+.cancel-button { display: flex; align-items: center; gap: 4px; background: transparent; color: #858a8d; }
+.cancel-button:hover { background: #f0f0ed; }
+.submit-button { background: var(--purple); color: white; box-shadow: 0 4px 10px rgb(117 57 145 / 20%); }
+.submit-button:hover { background: #642e7e; }
+
+@media (max-width: 780px) {
+  .topbar { height: 60px; }
+  .topbar-actions > svg { display: none; }
+  .board-heading { padding-top: 32px; align-items: flex-start; }
+  .board-meta { display: none; }
+  .board { grid-template-columns: repeat(5, minmax(274px, 84vw)); padding-bottom: 30px; }
+  .column { min-height: 390px; }
+  .delete-button { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}
