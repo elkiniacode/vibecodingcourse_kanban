@@ -12,12 +12,17 @@ import {
   closestCorners,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { LayoutDashboard } from "lucide-react";
+import { LayoutDashboard, LogOut } from "lucide-react";
 import { boardReducer, findColumnId, initialBoard } from "@/lib/board";
 import { BoardColumn } from "./BoardColumn";
 import { TaskCard } from "./TaskCard";
 
-export function KanbanBoard() {
+interface KanbanBoardProps {
+  username?: string;
+  onLogout?: () => void;
+}
+
+export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
   const [board, dispatch] = useReducer(boardReducer, initialBoard);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }));
@@ -59,9 +64,16 @@ export function KanbanBoard() {
           <span className="brand-mark"><LayoutDashboard size={18} strokeWidth={2.4} /></span>
           <span>flowboard</span>
         </a>
-        <div className="topbar-actions" aria-label="Current user">
-          <span className="avatar">EL</span>
-        </div>
+        {username && onLogout ? (
+          <div className="topbar-actions" aria-label="Current user">
+            <span className="signed-in-user">Signed in as {username}</span>
+            <span className="avatar">{username.slice(0, 2).toUpperCase()}</span>
+            <button className="logout-button" type="button" onClick={onLogout}>
+              <LogOut size={15} />
+              Sign out
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <section className="board-heading" id="board">

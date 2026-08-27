@@ -36,6 +36,18 @@ describe("KanbanBoard", () => {
     expect(screen.getByRole("button", { name: "Ideas" })).toBeInTheDocument();
   });
 
+  it("keeps the add form open when the title is empty", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard />);
+    await user.click(screen.getAllByRole("button", { name: "Add task" })[0]);
+    const form = screen.getByPlaceholderText("What needs doing?").closest("form")!;
+
+    await user.click(within(form).getByRole("button", { name: "Add task" }));
+
+    expect(screen.getByPlaceholderText("What needs doing?")).toBeInTheDocument();
+    expect(screen.getByText("10 active tasks")).toBeInTheDocument();
+  });
+
   it("deletes an existing task", async () => {
     const user = userEvent.setup();
     render(<KanbanBoard />);

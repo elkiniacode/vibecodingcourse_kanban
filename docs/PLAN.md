@@ -4,7 +4,7 @@
 
 - Part 1 is documentation and approval only.
 - Parts 2-10 must be completed in order unless the user explicitly changes the sequence.
-- Stop for user approval after Part 1 and after the Part 5 database proposal.
+- Stop for user approval after every numbered part.
 - Check an item only after the implementation and its relevant tests pass.
 
 ## Product decisions proposed for approval
@@ -12,10 +12,10 @@
 These defaults turn the requirements into an implementable MVP while avoiding extra features:
 
 - The board always has exactly five columns. Their order is fixed; their names are editable.
-- A card has only `title` and `details`. A user can create, edit, delete, reorder, and move cards.
+- A card has only `title`, `details` and `date of update`. A user can create, edit, delete, reorder, and move cards.
 - The AI can create, edit, reorder, and move one or more cards. It cannot delete cards.
 - AI board changes are validated and applied atomically as part of the chat request, without a separate confirmation screen. The response tells the user what changed.
-- Chat messages are persisted per user. Only a bounded recent history is sent to the model so prompts cannot grow without limit.
+- Chat messages are persisted per user. Only a bounded or summary recent history (decided by the AI so the product is fast and has the less latency time possible) is sent to the model so prompts cannot grow without limit.
 - AI responses are non-streaming for the MVP because the complete Structured Output must be validated before any board mutation is committed.
 - Authentication uses the fixed `user` / `password` credentials and a signed, HTTP-only, same-site session cookie. All board and chat APIs require the authenticated user.
 - The application uses one same-origin FastAPI service: `/api/*` serves JSON and `/` serves the statically exported Next.js frontend. CORS is not needed.
@@ -44,7 +44,7 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] Expand Parts 2-10 into implementation checklists with tests and success criteria.
 - [x] Add `frontend/AGENTS.md` describing the existing frontend and its constraints.
 - [x] Document recommended MVP decisions and explicit out-of-scope items.
-- [ ] Obtain user approval for this plan and the proposed product decisions.
+- [x] Obtain user approval for this plan and the proposed product decisions.
 
 ### Tests
 
@@ -56,110 +56,110 @@ The MVP does not include registration, password reset, multiple boards per user,
 
 - [x] Another agent can implement each part without having to invent product behavior.
 - [x] The existing frontend is accurately documented.
-- [ ] The user approves the plan.
+- [x] The user approves the plan.
 
 ## Part 2: Docker and backend scaffolding
 
 ### Tasks
 
-- [ ] Create a minimal Python project in `backend/` using `pyproject.toml`, `uv`, and a committed `uv.lock`.
-- [ ] Add a small FastAPI application with `GET /api/health` returning a stable JSON response.
-- [ ] Serve a temporary static HTML page at `/` that calls `/api/health` and renders the result.
-- [ ] Add backend configuration for host, port, database path, session secret, and OpenRouter key without loading secrets into frontend code.
-- [ ] Add a multi-stage Dockerfile that builds frontend assets when needed and runs FastAPI as the final process.
-- [ ] Add `.dockerignore` entries for dependencies, build output, databases, logs, caches, tests, Git metadata, and `.env`.
-- [ ] Add Docker Compose configuration for the application, `.env`, port mapping, health check, and persistent `/data` volume.
-- [ ] Add `scripts/start.ps1` and `scripts/stop.ps1` for Windows.
-- [ ] Add `scripts/start.sh` and `scripts/stop.sh` for macOS/Linux.
-- [ ] Make every start script build/start the same Compose service and every stop script stop it without deleting persisted data.
-- [ ] Update `backend/AGENTS.md` and `scripts/AGENTS.md` to describe the resulting code.
-- [ ] Keep the root README limited to prerequisites, start/stop commands, URL, credentials, and test commands.
+- [x] Create a minimal Python project in `backend/` using `pyproject.toml`, `uv`, and a committed `uv.lock`.
+- [x] Add a small FastAPI application with `GET /api/health` returning a stable JSON response.
+- [x] Serve a temporary static HTML page at `/` that calls `/api/health` and renders the result.
+- [x] Add backend configuration for host, port, database path, session secret, and OpenRouter key without loading secrets into frontend code.
+- [x] Add a multi-stage Dockerfile that builds frontend assets when needed and runs FastAPI as the final process.
+- [x] Add `.dockerignore` entries for dependencies, build output, databases, logs, caches, tests, Git metadata, and `.env`.
+- [x] Add Docker Compose configuration for the application, `.env`, port mapping, health check, and persistent `/data` volume.
+- [x] Add `scripts/start.ps1` and `scripts/stop.ps1` for Windows.
+- [x] Add `scripts/start.sh` and `scripts/stop.sh` for macOS/Linux.
+- [x] Make every start script build/start the same Compose service and every stop script stop it without deleting persisted data.
+- [x] Update `backend/AGENTS.md` and `scripts/AGENTS.md` to describe the resulting code.
+- [x] Keep the root README limited to prerequisites, start/stop commands, URL, credentials, and test commands.
 
 ### Tests
 
-- [ ] Unit test the health endpoint response and status code.
-- [ ] Integration test `/` and its call to `/api/health` through FastAPI.
-- [ ] Build the Docker image from a clean context.
-- [ ] Start the container, wait for its health check, verify `/` and `/api/health`, then stop it.
-- [ ] Exercise the PowerShell scripts on Windows and syntax-check the shell scripts; exercise shell scripts when a Unix shell is available.
-- [ ] Verify `.env` and `OPENROUTER_API_KEY` are absent from the image history and served assets.
+- [x] Unit test the health endpoint response and status code.
+- [x] Integration test `/` and its call to `/api/health` through FastAPI.
+- [x] Build the Docker image from a clean context.
+- [x] Start the container, wait for its health check, verify `/` and `/api/health`, then stop it.
+- [x] Exercise the PowerShell scripts on Windows and syntax-check the shell scripts; exercise shell scripts when a Unix shell is available.
+- [x] Verify `.env` and `OPENROUTER_API_KEY` are absent from the image history and served assets.
 
 ### Success criteria
 
-- [ ] One documented command starts the app locally in Docker on each supported platform.
-- [ ] `http://localhost:<port>/` displays the temporary page and a successful API result.
-- [ ] Stopping and starting the service is repeatable and does not delete the data volume.
-- [ ] The final container has one FastAPI runtime process and does not require Node.js at runtime.
+- [x] One documented command starts the app locally in Docker on each supported platform.
+- [x] `http://localhost:<port>/` displays the temporary page and a successful API result.
+- [x] Stopping and starting the service is repeatable and does not delete the data volume.
+- [x] The final container has one FastAPI runtime process and does not require Node.js at runtime.
 
 ## Part 3: Serve the existing frontend
 
 ### Tasks
 
-- [ ] Reproduce the existing Vitest hang, identify its root cause with evidence, and fix only that cause before extending the suite.
-- [ ] Configure Next.js with `output: "export"` so `next build` produces static assets.
-- [ ] Ensure all frontend behavior is compatible with a static export; do not add Next.js server routes or Server Actions.
-- [ ] Copy the exported frontend into the final Docker image and have FastAPI serve it at `/` after `/api/*` routes are registered.
-- [ ] Preserve the existing visual design, responsive horizontal board layout, five columns, dummy data, rename/add/delete/move behavior, and keyboard labels.
-- [ ] Replace floating `latest` dependency declarations with explicit, current stable versions while retaining the lockfile.
-- [ ] Keep API requests relative to the current origin so local Docker needs no CORS configuration.
-- [ ] Add a frontend integration-test setup for the production static build.
+- [x] Reproduce the existing Vitest hang, identify its root cause with evidence, and fix only that cause before extending the suite.
+- [x] Configure Next.js with `output: "export"` so `next build` produces static assets.
+- [x] Ensure all frontend behavior is compatible with a static export; do not add Next.js server routes or Server Actions.
+- [x] Copy the exported frontend into the final Docker image and have FastAPI serve it at `/` after `/api/*` routes are registered.
+- [x] Preserve the existing visual design, responsive horizontal board layout, five columns, dummy data, rename/add/delete/move behavior, and keyboard labels.
+- [x] Replace floating `latest` dependency declarations with explicit, current stable versions while retaining the lockfile.
+- [x] Keep API requests relative to the current origin so local Docker needs no CORS configuration.
+- [x] Add a frontend integration-test setup for the production static build.
 
 ### Tests
 
-- [ ] Run frontend type checking, linting, unit tests, and production static export.
-- [ ] Unit test reducer behavior for renaming, adding, deleting, moving, and same-column ordering.
-- [ ] Component test rendering, form validation, rename, add, delete, and drag completion behavior.
-- [ ] Integration test that FastAPI serves `index.html`, Next.js assets, and `/api/health` from the same container.
-- [ ] Browser test the core board workflows at desktop and compact widths.
-- [ ] Verify there are no unexpected browser-console or hydration errors.
+- [x] Run frontend type checking, linting, unit tests, and production static export.
+- [x] Unit test reducer behavior for renaming, adding, deleting, moving, and same-column ordering.
+- [x] Component test rendering, form validation, rename, add, delete, and drag completion behavior.
+- [x] Integration test that FastAPI serves `index.html`, Next.js assets, and `/api/health` from the same container.
+- [x] Browser test the core board workflows at desktop and compact widths.
+- [x] Verify there are no unexpected browser-console or hydration errors.
 
 ### Success criteria
 
-- [ ] The existing demo board is available at `/` from the Docker container.
-- [ ] Direct static asset requests succeed and unknown static paths return an appropriate 404.
-- [ ] The board remains usable on desktop and small screens.
-- [ ] All frontend and container checks pass from a clean checkout.
+- [x] The existing demo board is available at `/` from the Docker container.
+- [x] Direct static asset requests succeed and unknown static paths return an appropriate 404.
+- [x] The board remains usable on desktop and small screens.
+- [x] All frontend and container checks pass from a clean checkout.
 
 ## Part 4: Fixed-credential sign-in
 
 ### Tasks
 
-- [ ] Add `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/session`.
-- [ ] Accept only the exact MVP credentials `user` and `password`.
-- [ ] Store authenticated identity in a signed, HTTP-only, same-site cookie; do not put credentials or the session secret in client storage.
-- [ ] Return generic login errors that do not reveal which credential was wrong.
-- [ ] Protect all non-health APIs with one reusable current-user dependency.
-- [ ] Add a polished login screen, loading state while session status is checked, invalid-credential feedback, and logout control.
-- [ ] Prevent the board from rendering until the session endpoint confirms authentication.
-- [ ] Return the user to login when an API request reports an expired or invalid session.
+- [x] Add `POST /api/auth/login`, `POST /api/auth/logout`, and `GET /api/auth/session`.
+- [x] Accept only the exact MVP credentials `user` and `password`.
+- [x] Store authenticated identity in a signed, HTTP-only, same-site cookie; do not put credentials or the session secret in client storage.
+- [x] Return generic login errors that do not reveal which credential was wrong.
+- [x] Protect all non-health APIs with one reusable current-user dependency.
+- [x] Add a polished login screen, loading state while session status is checked, invalid-credential feedback, and logout control.
+- [x] Prevent the board from rendering until the session endpoint confirms authentication.
+- [x] Return the user to login when an API request reports an expired or invalid session.
 
 ### Tests
 
-- [ ] Backend tests cover successful login, rejected username/password combinations, session lookup, logout, cookie attributes, and protected-route rejection.
-- [ ] Frontend tests cover initial session loading, login validation, error feedback, successful board display, logout, and session expiry.
-- [ ] Browser tests prove direct navigation shows login, invalid credentials fail, valid credentials reveal the board, refresh retains the session, and logout hides the board.
-- [ ] Verify no credential or secret appears in local storage, session storage, URLs, logs, or static assets.
+- [x] Backend tests cover successful login, rejected username/password combinations, session lookup, logout, cookie attributes, and protected-route rejection.
+- [x] Frontend tests cover initial session loading, login validation, error feedback, successful board display, logout, and session expiry.
+- [x] Browser tests prove direct navigation shows login, invalid credentials fail, valid credentials reveal the board, refresh retains the session, and logout hides the board.
+- [x] Verify no credential or secret appears in local storage, session storage, URLs, logs, or static assets.
 
 ### Success criteria
 
-- [ ] An unauthenticated visitor cannot read or mutate board data through the UI or APIs.
-- [ ] `user` / `password` can sign in and sign out reliably.
-- [ ] Authentication survives a page refresh while the cookie remains valid.
+- [x] An unauthenticated visitor cannot read or mutate board data through the UI or APIs.
+- [x] `user` / `password` can sign in and sign out reliably.
+- [x] Authentication survives a page refresh while the cookie remains valid.
 
 ## Part 5: Database model proposal and approval
 
 ### Tasks
 
-- [ ] Define the schema in `docs/database-schema.json` before writing database code.
-- [ ] Document the rationale and lifecycle in `docs/DATABASE.md`.
-- [ ] Model users so additional users can be added later while retaining exactly one board per user.
-- [ ] Model boards, five ordered columns, and ordered cards with stable IDs and foreign keys.
-- [ ] Model persisted, ordered chat messages owned by the authenticated user.
-- [ ] Include field types, nullability, defaults, uniqueness, indexes, foreign keys, delete behavior, and ordering constraints in the JSON.
-- [ ] Define idempotent startup behavior: create a missing database/schema and seed the MVP user, board, five columns, and dummy cards only when absent.
-- [ ] Define transaction rules for card moves and multi-operation AI updates.
-- [ ] Define the persistent database path and Docker volume behavior.
-- [ ] Define a simple schema-version mechanism; do not add a migration framework unless the approved design requires one.
+- [x] Define the schema in `docs/database-schema.json` before writing database code.
+- [x] Document the rationale and lifecycle in `docs/DATABASE.md`.
+- [x] Model users so additional users can be added later while retaining exactly one board per user.
+- [x] Model boards, five ordered columns, and ordered cards with stable IDs and foreign keys.
+- [x] Model persisted, ordered chat messages owned by the authenticated user.
+- [x] Include field types, nullability, defaults, uniqueness, indexes, foreign keys, delete behavior, and ordering constraints in the JSON.
+- [x] Define idempotent startup behavior: create a missing database/schema and seed the MVP user, board, five columns, and dummy cards only when absent.
+- [x] Define transaction rules for card moves and multi-operation AI updates.
+- [x] Define the persistent database path and Docker volume behavior.
+- [x] Define a simple schema-version mechanism; do not add a migration framework unless the approved design requires one.
 - [ ] Obtain explicit user approval of the schema before Part 6.
 
 ### Proposed logical model
@@ -172,16 +172,16 @@ The MVP does not include registration, password reset, multiple boards per user,
 
 ### Tests
 
-- [ ] Validate `database-schema.json` as JSON in an automated documentation check.
-- [ ] Review the schema against every API operation and AI mutation required later.
-- [ ] Walk through create, edit, delete, cross-column move, same-column reorder, and multi-card AI-update transactions on paper.
-- [ ] Confirm ownership can be enforced from authenticated user to every board, card, and message.
+- [x] Validate `database-schema.json` as JSON in an automated documentation check.
+- [x] Review the schema against every API operation and AI mutation required later.
+- [x] Walk through create, edit, delete, cross-column move, same-column reorder, and multi-card AI-update transactions on paper.
+- [x] Confirm ownership can be enforced from authenticated user to every board, card, and message.
 
 ### Success criteria
 
-- [ ] The schema supports all MVP operations, stable ordering, and future users without supporting multiple boards per user.
-- [ ] Initialization cannot duplicate seed data.
-- [ ] The persistence and transaction behavior is unambiguous.
+- [x] The schema supports all MVP operations, stable ordering, and future users without supporting multiple boards per user.
+- [x] Initialization cannot duplicate seed data.
+- [x] The persistence and transaction behavior is unambiguous.
 - [ ] The user approves the database design.
 
 ## Part 6: Persistent backend API

@@ -7,3 +7,12 @@ coverage/
 .env*
 !.env.example
 .DS_Store
+.uv-cache/
+.npm-cache/
+__pycache__/
+.pytest_cache/
+.pytest-tmp/
+.venv/
+*.db
+playwright-report/
+test-results/
