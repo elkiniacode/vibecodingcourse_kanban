@@ -1,6 +1,6 @@
 # Database design
 
-Part 5 defines the persistence contract. It deliberately contains no runtime database implementation; that begins only after this design is approved.
+Part 5 defined this persistence contract, which was approved before the Part 6 runtime implementation began.
 
 ## Model and rationale
 
@@ -64,4 +64,4 @@ These paths cover all manual operations planned for Part 6 and all AI mutations 
 
 ## Approval boundary
 
-Approval of this document and `database-schema.json` authorizes Part 6 to implement this schema and lifecycle. Until then, no database code or developer database changes are made.
+This document and `database-schema.json` were approved for the Part 6 implementation on August 27, 2026.

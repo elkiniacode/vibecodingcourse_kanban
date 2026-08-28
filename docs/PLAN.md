@@ -160,7 +160,7 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] Define transaction rules for card moves and multi-operation AI updates.
 - [x] Define the persistent database path and Docker volume behavior.
 - [x] Define a simple schema-version mechanism; do not add a migration framework unless the approved design requires one.
-- [ ] Obtain explicit user approval of the schema before Part 6.
+- [x] Obtain explicit user approval of the schema before Part 6.
 
 ### Proposed logical model
 
@@ -182,67 +182,67 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] The schema supports all MVP operations, stable ordering, and future users without supporting multiple boards per user.
 - [x] Initialization cannot duplicate seed data.
 - [x] The persistence and transaction behavior is unambiguous.
-- [ ] The user approves the database design.
+- [x] The user approves the database design.
 
 ## Part 6: Persistent backend API
 
 ### Tasks
 
-- [ ] Implement the approved SQLite model and connection lifecycle with foreign-key enforcement enabled.
-- [ ] Create the database and schema automatically when the configured file is missing.
-- [ ] Seed the MVP user and default board idempotently.
-- [ ] Integrate authentication with the seeded user record while preserving the fixed credentials.
-- [ ] Implement `GET /api/board` returning the authenticated user's ordered, nested board.
-- [ ] Implement column rename, card create, card edit, card delete, and card move/reorder endpoints.
-- [ ] Validate title/details length and reject empty titles consistently with the frontend.
-- [ ] Recalculate positions transactionally so every column has contiguous, deterministic card ordering.
-- [ ] Scope every read and mutation through the authenticated user; never trust a client-provided user ID.
-- [ ] Use consistent JSON errors and appropriate `401`, `404`, `409`, and `422` responses.
+- [x] Implement the approved SQLite model and connection lifecycle with foreign-key enforcement enabled.
+- [x] Create the database and schema automatically when the configured file is missing.
+- [x] Seed the MVP user and default board idempotently.
+- [x] Integrate authentication with the seeded user record while preserving the fixed credentials.
+- [x] Implement `GET /api/board` returning the authenticated user's ordered, nested board.
+- [x] Implement column rename, card create, card edit, card delete, and card move/reorder endpoints.
+- [x] Validate title/details length and reject empty titles consistently with the frontend.
+- [x] Recalculate positions transactionally so every column has contiguous, deterministic card ordering.
+- [x] Scope every read and mutation through the authenticated user; never trust a client-provided user ID.
+- [x] Use consistent JSON errors and appropriate `401`, `404`, `409`, and `422` responses.
 
 ### Tests
 
-- [ ] Repository tests cover empty-database creation, idempotent seeding, foreign keys, uniqueness, and ordering.
-- [ ] API tests cover the successful board read and every mutation.
-- [ ] API tests cover invalid IDs, invalid fields, missing authentication, and attempts to access another user's records.
-- [ ] Transaction tests prove failed moves and failed multi-step writes leave the original board unchanged.
-- [ ] Restart integration test proves data survives application and container restart.
-- [ ] Run tests against isolated temporary database files.
+- [x] Repository tests cover empty-database creation, idempotent seeding, foreign keys, uniqueness, and ordering.
+- [x] API tests cover the successful board read and every mutation.
+- [x] API tests cover invalid IDs, invalid fields, missing authentication, and attempts to access another user's records.
+- [x] Transaction tests prove failed moves and failed multi-step writes leave the original board unchanged.
+- [x] Restart integration test proves data survives application and container restart.
+- [x] Run tests against isolated temporary database files.
 
 ### Success criteria
 
-- [ ] All required board operations are available through authenticated APIs.
-- [ ] Responses always return columns and cards in their persisted order.
-- [ ] Invalid or unauthorized requests cannot partially mutate the database.
-- [ ] A missing database is created and seeded; an existing database is preserved.
+- [x] All required board operations are available through authenticated APIs.
+- [x] Responses always return columns and cards in their persisted order.
+- [x] Invalid or unauthorized requests cannot partially mutate the database.
+- [x] A missing database is created and seeded; an existing database is preserved.
 
 ## Part 7: Connect the frontend to the backend
 
 ### Tasks
 
-- [ ] Replace `initialBoard` as the runtime source of truth with `GET /api/board`.
-- [ ] Retain dummy data only as backend seed data and reducer/test fixtures.
-- [ ] Add typed, minimal API helpers for board reads and mutations.
-- [ ] Connect column rename and card create, edit, delete, move, and reorder actions to their APIs.
-- [ ] Add a focused card-edit dialog for title and details.
-- [ ] Keep drag-and-drop visually immediate, persist the move, and restore/refetch canonical state if persistence fails.
-- [ ] Refetch or use the mutation response after successful writes so UI state matches the database.
-- [ ] Add accessible loading, empty, validation, and recoverable error states without changing the established visual language.
-- [ ] Disable or serialize conflicting writes while a mutation for the same item is pending.
+- [x] Replace `initialBoard` as the runtime source of truth with `GET /api/board`.
+- [x] Retain dummy data only as backend seed data and reducer/test fixtures.
+- [x] Add typed, minimal API helpers for board reads and mutations.
+- [x] Connect column rename and card create, edit, delete, move, and reorder actions to their APIs.
+- [x] Add a focused card-edit dialog for title and details.
+- [x] Keep drag-and-drop visually immediate, persist the move, and restore/refetch canonical state if persistence fails.
+- [x] Refetch or use the mutation response after successful writes so UI state matches the database.
+- [x] Add accessible loading, empty, validation, and recoverable error states without changing the established visual language.
+- [x] Disable or serialize conflicting writes while a mutation for the same item is pending.
 
 ### Tests
 
-- [ ] Frontend unit tests cover API success, validation failures, network failures, rollback, and expired sessions.
-- [ ] Backend/frontend integration tests cover every user-driven mutation and response shape.
-- [ ] Browser tests create, edit, delete, move, reorder, and rename; reload after each class of operation to prove persistence.
-- [ ] Browser tests confirm a failed API call reports an error and does not leave a false UI state.
-- [ ] Run the full frontend, backend, static-serving, and Docker suites.
+- [x] Frontend unit tests cover API success, validation failures, network failures, rollback, and expired sessions.
+- [x] Backend/frontend integration tests cover every user-driven mutation and response shape.
+- [x] Browser tests create, edit, delete, move, reorder, and rename; reload after each class of operation to prove persistence.
+- [x] Browser tests confirm a failed API call reports an error and does not leave a false UI state.
+- [x] Run the full frontend, backend, static-serving, and Docker suites.
 
 ### Success criteria
 
-- [ ] Every board change is persisted and remains after browser and container restart.
-- [ ] The UI never silently diverges from the server after a failed request.
-- [ ] Card editing satisfies the root business requirement.
-- [ ] The existing board remains responsive and accessible.
+- [x] Every board change is persisted and remains after browser and container restart.
+- [x] The UI never silently diverges from the server after a failed request.
+- [x] Card editing satisfies the root business requirement.
+- [x] The existing board remains responsive and accessible.
 
 ## Part 8: OpenRouter connectivity
 

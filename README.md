@@ -9,7 +9,7 @@ Docker Desktop or Docker Engine with Compose.
 - Windows: `scripts\start.ps1` and `scripts\stop.ps1`
 - macOS/Linux: `./scripts/start.sh` and `./scripts/stop.sh`
 
-Open http://localhost:8000. Sign-in credentials will be enabled in Part 4: `user` / `password`.
+Open http://localhost:8000 and sign in with `user` / `password`.
 
 ## Tests
 

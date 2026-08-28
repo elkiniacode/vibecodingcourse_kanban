@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AUTH_EXPIRED_EVENT } from "@/lib/api";
+import { makeBoard } from "@/test/boardFixture";
 import { AuthenticatedApp } from "./AuthenticatedApp";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -45,7 +46,8 @@ describe("AuthenticatedApp", () => {
     const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ detail: "Authentication is required." }, 401))
-      .mockResolvedValueOnce(jsonResponse({ username: "user" })));
+      .mockResolvedValueOnce(jsonResponse({ username: "user" }))
+      .mockResolvedValueOnce(jsonResponse(makeBoard())));
     render(<AuthenticatedApp />);
     await screen.findByRole("heading", { name: "Sign in to your workspace" });
 
@@ -61,17 +63,21 @@ describe("AuthenticatedApp", () => {
     const user = userEvent.setup();
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ username: "user" }))
+      .mockResolvedValueOnce(jsonResponse(makeBoard()))
       .mockResolvedValueOnce(new Response(null, { status: 204 })));
     render(<AuthenticatedApp />);
 
-    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+    await screen.findByRole("heading", { name: "Product roadmap" });
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(await screen.findByRole("heading", { name: "Sign in to your workspace" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Product roadmap" })).not.toBeInTheDocument();
   });
 
   it("returns to login when an API request reports an expired session", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(jsonResponse({ username: "user" })));
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ username: "user" }))
+      .mockResolvedValueOnce(jsonResponse(makeBoard())));
     render(<AuthenticatedApp />);
     await screen.findByRole("heading", { name: "Product roadmap" });
 

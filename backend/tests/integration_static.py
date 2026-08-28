@@ -7,10 +7,18 @@ from app.config import Settings
 from app.main import create_app
 
 
-def test_fastapi_serves_next_export_assets_and_api() -> None:
+def test_fastapi_serves_next_export_assets_and_api(tmp_path: Path) -> None:
     static_dir = Path(__file__).parents[2] / "frontend" / "out"
     assert static_dir.joinpath("index.html").is_file(), "Run the frontend production build first"
-    client = TestClient(create_app(Settings(static_dir=static_dir, session_secret="test-secret")))
+    client = TestClient(
+        create_app(
+            Settings(
+                static_dir=static_dir,
+                session_secret="test-secret",
+                database_path=tmp_path / "flowboard.db",
+            )
+        )
+    )
 
     page = client.get("/")
     script_path = re.search(r'src="(/_next/static/[^"]+\.js)"', page.text)

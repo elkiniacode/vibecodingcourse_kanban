@@ -2,40 +2,43 @@
 
 ## Purpose and current state
 
-`frontend/` is a client-rendered, statically exported Next.js App Router app named Flowboard. It authenticates against the FastAPI service before rendering the board. Board data is still initialized from local dummy data and all board changes live only in React memory until refresh.
+`frontend/` is a client-rendered, statically exported Next.js App Router app named Flowboard. It authenticates against the FastAPI service before loading the signed-in user's persistent board from `/api/board`. All user-driven board changes are sent to the backend and reconciled with its canonical response.
 
 The current UI implements:
 
 - Exactly five horizontally arranged columns with fixed order.
 - Inline column renaming.
 - Cards with `title` and `details` only.
-- Card creation and deletion.
+- Card creation, editing, and deletion.
 - Pointer drag-and-drop within and between columns.
 - Responsive horizontal scrolling on compact screens.
-
-Card editing is not implemented yet, despite being required by the root project requirements.
+- Loading, empty, validation, session-expiry, and recoverable API error states.
 
 ## Structure
 
 - `app/layout.tsx`: root metadata and global stylesheet import.
 - `app/page.tsx`: client entry point; dynamically loads the board with server rendering disabled.
 - `app/globals.css`: all global tokens, board/card styles, responsive rules, focus states, and reduced-motion handling.
-- `components/KanbanBoard.tsx`: owns in-memory board state, configures `dnd-kit`, handles drag completion, and renders the shell and columns.
+- `components/KanbanBoard.tsx`: loads and owns canonical board state, serializes mutations, configures `dnd-kit`, and restores/refetches state when an optimistic move fails.
 - `components/AuthenticatedApp.tsx`: checks/restores the cookie session, renders login and logout states, and gates the board.
 - `components/BoardColumn.tsx`: renders a droppable column and owns temporary rename/add-form state.
-- `components/TaskCard.tsx`: renders a sortable card and optional delete action.
-- `lib/board.ts`: board/card types, ten-card seed data, reducer actions, ordering logic, and ID-to-column lookup.
-- `lib/api.ts`: same-origin auth requests and the centralized expired-session event used by future API helpers.
+- `components/TaskCard.tsx`: renders a sortable card with edit and delete actions.
+- `components/EditCardDialog.tsx`: accessible modal for editing card title and details.
+- `lib/board.ts`: board/card view types, test fixture data, reducer actions, ordering logic, and ID-to-column lookup.
+- `lib/api.ts`: typed same-origin auth and board requests plus the centralized expired-session event.
+- `test/boardFixture.ts`: frontend-only board API fixture used by component and drag tests.
 - `lib/board.test.ts`: reducer and lookup unit tests.
-- `components/KanbanBoard.test.tsx`: React Testing Library coverage for rendering, adding, renaming, and deleting.
+- `components/KanbanBoard.test.tsx`: React Testing Library coverage for server loading and every board mutation, validation, retry, and error behavior.
+- `components/KanbanBoard.drag.test.tsx`: optimistic move, canonical response, rollback, and refetch coverage.
+- `e2e/board.spec.ts`: desktop and compact Chrome workflows against the FastAPI-served production export.
 - `vitest.config.ts` and `vitest.setup.ts`: jsdom test configuration and DOM matchers.
 - `next.config.ts`: enables `output: "export"`; `next build` writes the deployable site to `out/`.
 
 ## State and behavior
 
-`KanbanBoard` is the only owner of `BoardState` and uses `boardReducer`. `BoardColumn` dispatches rename, add, and delete actions. Drag completion resolves source/target columns with `findColumnId` and dispatches `move-card`; the reducer removes the card globally before inserting it at the target index, which also handles same-column reordering.
+`KanbanBoard` is the only owner of `BoardState`. It loads the board with `GET /api/board`, sends rename/create/edit/delete operations through typed API helpers, and adopts each successful response as canonical state. One board write is allowed at a time. Drag completion uses `boardReducer` for an immediate visual move, then persists it; a failed move restores the previous state, reports the error, and refetches the board.
 
-New card IDs use `crypto.randomUUID()`. Column and seed-card IDs are stable strings. Preserve stable IDs when moving persistence to the backend because AI operations and API mutations must address records unambiguously.
+IDs are generated and preserved by the backend. `initialBoard` is not a runtime source; it remains only as reducer/test fixture data.
 
 ## Visual conventions
 

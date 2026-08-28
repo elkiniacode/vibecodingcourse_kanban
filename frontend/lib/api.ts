@@ -4,6 +4,27 @@ export interface Session {
   username: string;
 }
 
+export interface Card {
+  id: string;
+  title: string;
+  details: string;
+  position: number;
+  updatedAt: string;
+}
+
+export interface BoardColumn {
+  id: string;
+  title: string;
+  position: number;
+  cards: Card[];
+}
+
+export interface Board {
+  id: string;
+  title: string;
+  columns: BoardColumn[];
+}
+
 interface ApiErrorBody {
   detail?: string;
 }
@@ -55,4 +76,40 @@ export function login(username: string, password: string): Promise<Session> {
 
 export function logout(): Promise<void> {
   return request<void>("/api/auth/logout", { method: "POST" });
+}
+
+export function getBoard(signal?: AbortSignal): Promise<Board> {
+  return request<Board>("/api/board", { signal });
+}
+
+export function renameColumn(columnId: string, title: string): Promise<Board> {
+  return request<Board>(`/api/columns/${columnId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function createCard(columnId: string, title: string, details: string): Promise<Board> {
+  return request<Board>(`/api/columns/${columnId}/cards`, {
+    method: "POST",
+    body: JSON.stringify({ title, details }),
+  });
+}
+
+export function editCard(cardId: string, title: string, details: string): Promise<Board> {
+  return request<Board>(`/api/cards/${cardId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title, details }),
+  });
+}
+
+export function deleteCard(cardId: string): Promise<Board> {
+  return request<Board>(`/api/cards/${cardId}`, { method: "DELETE" });
+}
+
+export function moveCard(cardId: string, columnId: string, position: number): Promise<Board> {
+  return request<Board>(`/api/cards/${cardId}/move`, {
+    method: "POST",
+    body: JSON.stringify({ columnId, position }),
+  });
 }
