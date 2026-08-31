@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.npm-cache
+.uv-cache
+**/.next
+**/node_modules
+**/playwright-report
+**/test-results
+**/__pycache__
+**/.pytest_cache
+**/.venv
+**/*.db
+**/*.log
+backend/tests
+frontend/coverage
+frontend/out

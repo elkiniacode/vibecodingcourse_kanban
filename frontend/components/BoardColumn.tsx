@@ -1,40 +1,58 @@
 "use client";
 
-import { Dispatch, FormEvent, useState } from "react";
+import { FormEvent, useState } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import { Check, Plus, X } from "lucide-react";
-import type { BoardAction, Column } from "@/lib/board";
+import type { Card, Column } from "@/lib/board";
 import { TaskCard } from "./TaskCard";
 
 type Props = {
   column: Column;
   columnIndex: number;
-  dispatch: Dispatch<BoardAction>;
+  disabled: boolean;
+  onRename: (title: string) => Promise<boolean>;
+  onCreate: (title: string, details: string) => Promise<boolean>;
+  onDelete: (cardId: string) => void;
+  onEdit: (card: Card, trigger: HTMLButtonElement) => void;
 };
 
-export function BoardColumn({ column, columnIndex, dispatch }: Props) {
+export function BoardColumn({
+  column,
+  columnIndex,
+  disabled,
+  onRename,
+  onCreate,
+  onDelete,
+  onEdit,
+}: Props) {
   const [renaming, setRenaming] = useState(false);
   const [columnTitle, setColumnTitle] = useState(column.title);
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState("");
   const [details, setDetails] = useState("");
-  const { setNodeRef, isOver } = useDroppable({ id: column.id });
+  const [validation, setValidation] = useState<string | null>(null);
+  const { setNodeRef, isOver } = useDroppable({ id: column.id, disabled });
 
-  function saveColumnName(event: FormEvent) {
+  async function saveColumnName(event: FormEvent) {
     event.preventDefault();
-    if (!columnTitle.trim()) return;
-    dispatch({ type: "rename-column", columnId: column.id, title: columnTitle });
-    setRenaming(false);
+    const nextTitle = columnTitle.trim();
+    if (!nextTitle) {
+      setValidation("Enter a column name.");
+      return;
+    }
+    setValidation(null);
+    if (await onRename(nextTitle)) setRenaming(false);
   }
 
-  function addCard(event: FormEvent) {
+  async function addCard(event: FormEvent) {
     event.preventDefault();
-    if (!title.trim()) return;
-    dispatch({
-      type: "add-card",
-      columnId: column.id,
-      card: { id: crypto.randomUUID(), title: title.trim(), details: details.trim() },
-    });
+    const nextTitle = title.trim();
+    if (!nextTitle) {
+      setValidation("Enter a task title.");
+      return;
+    }
+    setValidation(null);
+    if (!(await onCreate(nextTitle, details.trim()))) return;
     setTitle("");
     setDetails("");
     setAdding(false);
@@ -52,11 +70,24 @@ export function BoardColumn({ column, columnIndex, dispatch }: Props) {
               onChange={(event) => setColumnTitle(event.target.value)}
               autoFocus
               maxLength={28}
+              disabled={disabled}
             />
-            <button className="icon-button confirm" type="submit" aria-label="Save column name"><Check size={16} /></button>
+            <button className="icon-button confirm" type="submit" aria-label="Save column name" disabled={disabled}>
+              <Check size={16} />
+            </button>
           </form>
         ) : (
-          <button className="column-title" type="button" onClick={() => setRenaming(true)} title="Rename column">
+          <button
+            className="column-title"
+            type="button"
+            onClick={() => {
+              setColumnTitle(column.title);
+              setValidation(null);
+              setRenaming(true);
+            }}
+            title="Rename column"
+            disabled={disabled}
+          >
             {column.title}
           </button>
         )}
@@ -65,33 +96,63 @@ export function BoardColumn({ column, columnIndex, dispatch }: Props) {
         </div>
       </header>
 
+      {validation && renaming ? <p className="field-error" role="alert">{validation}</p> : null}
       <div className="card-list">
-        {column.cards.map((card) => (
+        {column.cards.length ? column.cards.map((card) => (
           <TaskCard
             key={card.id}
             card={card}
-            onDelete={() => dispatch({ type: "delete-card", columnId: column.id, cardId: card.id })}
+            disabled={disabled}
+            onDelete={() => onDelete(card.id)}
+            onEdit={(trigger) => onEdit(card, trigger)}
           />
-        ))}
+        )) : <p className="empty-column">No tasks yet.</p>}
       </div>
 
       {adding ? (
         <form className="add-card-form" onSubmit={addCard}>
           <label>
             <span>Task title</span>
-            <input value={title} onChange={(event) => setTitle(event.target.value)} autoFocus maxLength={80} placeholder="What needs doing?" />
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              autoFocus
+              maxLength={80}
+              placeholder="What needs doing?"
+              disabled={disabled}
+            />
           </label>
           <label>
             <span>Details</span>
-            <textarea value={details} onChange={(event) => setDetails(event.target.value)} maxLength={280} placeholder="Add a little context…" rows={3} />
+            <textarea
+              value={details}
+              onChange={(event) => setDetails(event.target.value)}
+              maxLength={280}
+              placeholder={"Add a little context\u2026"}
+              rows={3}
+              disabled={disabled}
+            />
           </label>
+          {validation ? <p className="field-error" role="alert">{validation}</p> : null}
           <div className="form-actions">
-            <button className="cancel-button" type="button" onClick={() => setAdding(false)}><X size={16} /> Cancel</button>
-            <button className="submit-button" type="submit">Add task</button>
+            <button className="cancel-button" type="button" onClick={() => setAdding(false)} disabled={disabled}>
+              <X size={16} /> Cancel
+            </button>
+            <button className="submit-button" type="submit" disabled={disabled}>
+              {disabled ? "Saving\u2026" : "Add task"}
+            </button>
           </div>
         </form>
       ) : (
-        <button className="add-card-button" type="button" onClick={() => setAdding(true)}>
+        <button
+          className="add-card-button"
+          type="button"
+          onClick={() => {
+            setValidation(null);
+            setAdding(true);
+          }}
+          disabled={disabled}
+        >
           <Plus size={17} /> Add task
         </button>
       )}

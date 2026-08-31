@@ -2,11 +2,11 @@
 
 import dynamic from "next/dynamic";
 
-const KanbanBoard = dynamic(
-  () => import("@/components/KanbanBoard").then((module) => module.KanbanBoard),
+const AuthenticatedApp = dynamic(
+  () => import("@/components/AuthenticatedApp").then((module) => module.AuthenticatedApp),
   { ssr: false },
 );
 
 export default function Home() {
-  return <KanbanBoard />;
+  return <AuthenticatedApp />;
 }
