@@ -6,9 +6,11 @@ import {
   deleteCard,
   editCard,
   getBoard,
+  getChatHistory,
   logout,
   moveCard,
   renameColumn,
+  sendChatMessage,
 } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -76,5 +78,40 @@ describe("board API", () => {
     for (const [, init] of fetchMock.mock.calls) {
       expect(init?.credentials).toBe("same-origin");
     }
+  });
+});
+
+describe("chat API", () => {
+  it("loads history and sends chat through relative same-origin routes", async () => {
+    const current = makeBoard();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ messages: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        message: "Done.",
+        appliedOperations: [],
+        board: current,
+        provider: "openai",
+        model: "gpt-4o-mini",
+      }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await getChatHistory();
+    await sendChatMessage("What is next?");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/chat/history",
+      "/api/chat",
+    ]);
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({
+      method: "POST",
+      credentials: "same-origin",
+      body: JSON.stringify({ message: "What is next?" }),
+    });
   });
 });

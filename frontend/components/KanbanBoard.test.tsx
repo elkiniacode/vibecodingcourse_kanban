@@ -10,6 +10,8 @@ const api = vi.hoisted(() => ({
   editCard: vi.fn(),
   deleteCard: vi.fn(),
   moveCard: vi.fn(),
+  getChatHistory: vi.fn(),
+  sendChatMessage: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -22,17 +24,35 @@ import { KanbanBoard } from "./KanbanBoard";
 beforeEach(() => {
   vi.clearAllMocks();
   api.getBoard.mockResolvedValue(makeBoard());
+  api.getChatHistory.mockResolvedValue({ messages: [] });
 });
 
 describe("KanbanBoard", () => {
   it("loads and renders the fixed five-column board from the API", async () => {
     render(<KanbanBoard />);
 
-    expect(screen.getByText("Loading your boardâ€¦")).toBeInTheDocument();
+    expect(screen.getByText("Loading your board\u2026")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Product roadmap" })).toBeInTheDocument();
+    expect(screen.getByText("Product team \u00b7 Q3")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Add task" })).toHaveLength(5);
     expect(screen.getByText("10 active tasks")).toBeInTheDocument();
     expect(screen.getAllByText("Updated 2026-08-27")).toHaveLength(10);
+  });
+
+  it("opens and closes the AI assistant and returns focus to its trigger", async () => {
+    const user = userEvent.setup();
+    render(<KanbanBoard username="user" onLogout={vi.fn()} />);
+    await screen.findByRole("heading", { name: "Product roadmap" });
+
+    const close = await screen.findByRole("button", { name: "Close AI assistant" });
+    await user.click(close);
+    const trigger = screen.getByRole("button", { name: "Ask AI" });
+
+    expect(screen.queryByRole("complementary", { name: "AI board assistant" })).not.toBeInTheDocument();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await user.click(trigger);
+    expect(await screen.findByRole("complementary", { name: "AI board assistant" })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Message the board assistant")).toHaveFocus());
   });
 
   it("creates a task and uses the canonical response", async () => {
@@ -56,7 +76,7 @@ describe("KanbanBoard", () => {
     await user.click(within(board).getAllByRole("button", { name: "Add task" })[0]);
     const titleInput = screen.getByPlaceholderText("What needs doing?");
     await user.type(titleInput, "Write release notes");
-    await user.type(screen.getByPlaceholderText("Add a little contextâ€¦"), "Draft details");
+    await user.type(screen.getByPlaceholderText("Add a little context\u2026"), "Draft details");
     await user.click(within(titleInput.closest("form")!).getByRole("button", { name: "Add task" }));
 
     expect(api.createCard).toHaveBeenCalledWith(column.id, "Write release notes", "Draft details");

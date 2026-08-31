@@ -79,7 +79,7 @@ export function EditCardDialog({ card, pending, onClose, onSave }: Props) {
           <div className="dialog-actions">
             <button className="cancel-button" type="button" onClick={onClose} disabled={pending}>Cancel</button>
             <button className="submit-button" type="submit" disabled={pending}>
-              {pending ? "Savingâ€¦" : "Save changes"}
+              {pending ? "Saving\u2026" : "Save changes"}
             </button>
           </div>
         </form>

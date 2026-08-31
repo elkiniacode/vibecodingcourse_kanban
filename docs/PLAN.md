@@ -29,7 +29,7 @@ The MVP does not include registration, password reset, multiple boards per user,
 
 - Use current stable dependencies at implementation time and commit reproducible lockfiles (`package-lock.json` and `uv.lock`).
 - Keep secrets out of source control, images, client bundles, test output, and application logs.
-- Unit and integration tests must be deterministic and must not call OpenRouter. A separate explicitly invoked live connectivity test may use the real key.
+- Unit and integration tests must be deterministic and must not call external AI providers. A separate explicitly invoked live connectivity test may use real keys.
 - Backend tests use a temporary SQLite database. Tests must never modify the developer database.
 - Browser tests cover critical user journeys against the real FastAPI-served static build.
 - Each part must leave all earlier automated checks passing.
@@ -65,7 +65,7 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] Create a minimal Python project in `backend/` using `pyproject.toml`, `uv`, and a committed `uv.lock`.
 - [x] Add a small FastAPI application with `GET /api/health` returning a stable JSON response.
 - [x] Serve a temporary static HTML page at `/` that calls `/api/health` and renders the result.
-- [x] Add backend configuration for host, port, database path, session secret, and OpenRouter key without loading secrets into frontend code.
+- [x] Add backend configuration for host, port, database path, session secret, and AI provider keys without loading secrets into frontend code.
 - [x] Add a multi-stage Dockerfile that builds frontend assets when needed and runs FastAPI as the final process.
 - [x] Add `.dockerignore` entries for dependencies, build output, databases, logs, caches, tests, Git metadata, and `.env`.
 - [x] Add Docker Compose configuration for the application, `.env`, port mapping, health check, and persistent `/data` volume.
@@ -82,7 +82,7 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] Build the Docker image from a clean context.
 - [x] Start the container, wait for its health check, verify `/` and `/api/health`, then stop it.
 - [x] Exercise the PowerShell scripts on Windows and syntax-check the shell scripts; exercise shell scripts when a Unix shell is available.
-- [x] Verify `.env` and `OPENROUTER_API_KEY` are absent from the image history and served assets.
+- [x] Verify `.env` and AI provider keys are absent from the image history and served assets.
 
 ### Success criteria
 
@@ -244,94 +244,106 @@ The MVP does not include registration, password reset, multiple boards per user,
 - [x] Card editing satisfies the root business requirement.
 - [x] The existing board remains responsive and accessible.
 
-## Part 8: OpenRouter connectivity
+## Part 8: Multi-provider AI connectivity
+
+The user revised the approved provider contract on 2026-08-29 from OpenRouter to direct provider APIs. OpenAI uses `gpt-4o-mini`; Anthropic uses `claude-haiku-4-5-20251001`. The application may prefer either provider per request and falls back through a configurable order when a key, quota, billing, timeout, connection, or provider-availability failure prevents completion. Invalid requests and malformed responses do not silently fall back.
 
 ### Tasks
 
-- [ ] Add a small backend OpenRouter client using the configured `OPENROUTER_API_KEY` and model `openai/gpt-oss-120b`.
-- [ ] Keep the API key exclusively on the server and fail startup or the AI endpoint with a clear configuration error when it is unavailable.
-- [ ] Configure explicit timeouts and concise handling for authentication, rate-limit, timeout, provider, and malformed-response errors.
-- [ ] Add an explicit live connectivity command that asks `2+2` and verifies a correct answer.
-- [ ] Keep the live test separate from the default deterministic test suite and avoid printing request headers or the key.
+- [x] Add direct OpenAI Responses and Anthropic Messages clients with fixed low-cost models.
+- [x] Add one provider-neutral response/error contract and a router supporting configured order, per-request preference, and optional fallback.
+- [x] Keep both API keys exclusively on the server and skip an unconfigured provider without making a network call.
+- [x] Fall back for missing credentials, authentication, quota/billing, timeout, connection, and transient provider failures.
+- [x] Do not fall back for invalid requests or malformed responses, so application and protocol defects remain visible.
+- [x] Configure explicit timeouts, disable hidden SDK retries, and return concise sanitized errors.
+- [x] Add an explicit live connectivity command that asks `2+2` using automatic routing or one named provider.
+- [x] Keep live checks separate from the default deterministic suite and avoid printing request headers, keys, or response content.
 
 ### Tests
 
-- [ ] Unit test request construction and each mapped error using a mocked HTTP transport.
-- [ ] Test missing-key behavior without making a network call.
-- [ ] Run the explicit `2+2` live test once with the project `.env` and record only pass/fail, model, and non-secret response metadata.
-- [ ] Verify the key is absent from browser traffic, static assets, container image, and logs.
+- [x] Unit test both provider request shapes and mapped errors using mocked HTTP transports.
+- [x] Test configured ordering, explicit preference, allowed fallback, forbidden fallback, exhaustion, and missing keys without network calls.
+- [x] Run the explicit `2+2` live test with automatic routing and each configured provider; record only pass/fail, provider, model, and non-secret metadata.
+- [x] Verify both keys are absent from browser traffic, static assets, container image, and logs.
 
 ### Success criteria
 
-- [ ] The backend receives a valid answer from `openai/gpt-oss-120b` through OpenRouter.
-- [ ] Ordinary tests are fast, deterministic, offline, and free of model charges.
-- [ ] Provider failures produce controlled application errors and never mutate the board.
+- [x] The backend receives a valid answer from at least one configured direct provider.
+- [x] The application can prefer either provider and automatically use the other for eligible failures.
+- [x] Ordinary tests are fast, deterministic, offline, and free of model charges.
+- [x] Provider failures produce controlled application errors and never mutate the board.
+
+Live verification on 2026-08-29 passed automatic OpenAI routing with `gpt-4o-mini-2024-07-18` and the named Anthropic check with `claude-haiku-4-5-20251001`. No keys or response content were recorded.
 
 ## Part 9: Structured AI board operations
 
 ### Tasks
 
-- [ ] Add an authenticated `POST /api/chat` endpoint.
-- [ ] Load the authenticated user's current board on the server and include its JSON plus the user message and bounded recent conversation history in the prompt.
-- [ ] Define one strict Structured Output schema containing an assistant `message` and zero or more typed board operations.
-- [ ] Support only the approved AI operations: create card, edit card, move/reorder card, including multiple operations in one response.
-- [ ] Identify existing records by stable IDs supplied in the board context, not by title matching.
-- [ ] Request strict JSON Schema output and require providers that support the requested parameters.
-- [ ] Parse the response into backend models and validate record ownership, IDs, field constraints, target columns, positions, and operation count.
-- [ ] Apply all valid operations in one database transaction; apply none if any operation is invalid.
-- [ ] Persist the user and assistant messages in order after a successful response.
-- [ ] Return the assistant message, applied-operation summary, and canonical updated board.
-- [ ] Bound message length, history count, and operation count to control latency, cost, and accidental large mutations.
-- [ ] Treat model output as untrusted data and never expose a generic SQL/update mechanism to it.
+- [x] Add an authenticated `POST /api/chat` endpoint.
+- [x] Load the authenticated user's current board on the server and include its JSON plus the user message and bounded recent conversation history in the prompt.
+- [x] Define one strict Structured Output schema containing an assistant `message` and zero or more typed board operations.
+- [x] Support only the approved AI operations: create card, edit card, move/reorder card, including multiple operations in one response.
+- [x] Identify existing records by stable IDs supplied in the board context, not by title matching.
+- [x] Request strict JSON Schema output and require providers that support the requested parameters.
+- [x] Parse the response into backend models and validate record ownership, IDs, field constraints, target columns, positions, and operation count.
+- [x] Apply all valid operations in one database transaction; apply none if any operation is invalid.
+- [x] Persist the user and assistant messages in order after a successful response.
+- [x] Return the assistant message, applied-operation summary, and canonical updated board.
+- [x] Bound message length, history count, and operation count to control latency, cost, and accidental large mutations.
+- [x] Treat model output as untrusted data and never expose a generic SQL/update mechanism to it.
 
 ### Tests
 
-- [ ] Schema tests cover a text-only response and each allowed operation shape.
-- [ ] Prompt tests prove the current authenticated board and bounded history are included.
-- [ ] Mocked endpoint tests cover no-op chat, one operation, multiple operations, and same/cross-column moves.
-- [ ] Rejection tests cover malformed JSON, schema violations, hallucinated IDs, foreign-user IDs, invalid fields, excessive operations, and disallowed deletes.
-- [ ] Atomicity tests prove one invalid operation rolls back the complete operation set and chat write.
-- [ ] Provider-error tests prove the existing board and chat history remain consistent.
-- [ ] Run a small explicit live contract test for both a text-only request and a board-changing request against disposable test data.
+- [x] Schema tests cover a text-only response and each allowed operation shape.
+- [x] Prompt tests prove the current authenticated board and bounded history are included.
+- [x] Mocked endpoint tests cover no-op chat, one operation, multiple operations, and same/cross-column moves.
+- [x] Rejection tests cover malformed JSON, schema violations, hallucinated IDs, foreign-user IDs, invalid fields, excessive operations, and disallowed deletes.
+- [x] Atomicity tests prove one invalid operation rolls back the complete operation set and chat write.
+- [x] Provider-error tests prove the existing board and chat history remain consistent.
+- [x] Run a small explicit live contract test for both a text-only request and a board-changing request against disposable test data.
 
 ### Success criteria
 
-- [ ] Every AI response conforms to the strict application schema before use.
-- [ ] The AI can create, edit, move, and reorder multiple cards in one request.
-- [ ] The AI cannot access another user's data or perform an unapproved mutation.
-- [ ] Board changes and chat persistence are atomic and the endpoint returns canonical state.
+- [x] Every AI response conforms to the strict application schema before use.
+- [x] The AI can create, edit, move, and reorder multiple cards in one request.
+- [x] The AI cannot access another user's data or perform an unapproved mutation.
+- [x] Board changes and chat persistence are atomic and the endpoint returns canonical state.
+
+Live structured contract verification on 2026-08-29 passed text-only (`0` operations) and board-changing (`1` create operation) requests on disposable databases for both `gpt-4o-mini-2024-07-18` and `claude-haiku-4-5-20251001`. Each disposable database was removed after its check.
 
 ## Part 10: AI chat sidebar and final verification
 
 ### Tasks
 
-- [ ] Add a visually integrated, responsive chat sidebar using the approved color scheme.
-- [ ] Show persisted conversation history, distinguish user/assistant messages, and keep the latest message visible.
-- [ ] Add an accessible composer with send, pending, validation, and retryable error states.
-- [ ] Prevent duplicate submissions while a request is pending.
-- [ ] Send messages to `/api/chat` and replace board state with the canonical board returned by a successful response.
-- [ ] Clearly summarize AI-applied changes in the conversation without adding a separate confirmation workflow.
-- [ ] Keep the board usable when the sidebar is open on desktop and provide a simple open/close treatment on compact screens.
-- [ ] Preserve conversation and board state across refresh and sign-in session restoration.
-- [ ] Update minimal README instructions and all directory `AGENTS.md` files to match the final code.
-- [ ] Complete a clean Docker build and final acceptance pass.
+- [x] Add a visually integrated, responsive chat sidebar using the approved color scheme.
+- [x] Show persisted conversation history, distinguish user/assistant messages, and keep the latest message visible.
+- [x] Add an accessible composer with send, pending, validation, and retryable error states.
+- [x] Prevent duplicate submissions while a request is pending.
+- [x] Send messages to `/api/chat` and replace board state with the canonical board returned by a successful response.
+- [x] Clearly summarize AI-applied changes in the conversation without adding a separate confirmation workflow.
+- [x] Keep the board usable when the sidebar is open on desktop and provide a simple open/close treatment on compact screens.
+- [x] Preserve conversation and board state across refresh and sign-in session restoration.
+- [x] Update minimal README instructions and all directory `AGENTS.md` files to match the final code.
+- [x] Complete a clean Docker build and final acceptance pass.
 
 ### Tests
 
-- [ ] Component tests cover sidebar open/close, history, sending, pending state, text-only response, updated-board response, error, and retry.
-- [ ] Accessibility tests cover labels, focus movement, keyboard submission, focus return, and readable status announcements.
-- [ ] Browser tests cover natural-language create, edit, move, and multi-card requests, with page reload proving persistence.
-- [ ] Browser tests prove text-only chat leaves the board unchanged and provider failure preserves the current board.
-- [ ] Browser tests cover desktop and compact layouts with no unexpected console errors.
-- [ ] Run type checking, linting, all unit/integration/browser tests, production builds, Docker health checks, and secret scans from a clean checkout.
+- [x] Component tests cover sidebar open/close, history, sending, pending state, text-only response, updated-board response, error, and retry.
+- [x] Accessibility tests cover labels, focus movement, keyboard submission, focus return, and readable status announcements.
+- [x] Browser tests cover natural-language create, edit, move, and multi-card requests, with page reload proving persistence.
+- [x] Browser tests prove text-only chat leaves the board unchanged and provider failure preserves the current board.
+- [x] Browser tests cover desktop and compact layouts with no unexpected console errors.
+- [x] Run type checking, linting, all unit/integration/browser tests, production builds, Docker health checks, and secret scans with locked dependencies and a clean production build context while preserving unrelated working-tree changes.
 
 ### Success criteria
 
-- [ ] A signed-in user can manage the complete board manually or through chat.
-- [ ] AI board updates appear automatically and accurately without a page reload.
-- [ ] Board and chat history persist across refresh and container restart.
-- [ ] The app starts with the documented scripts and is ready for local use.
-- [ ] Every automated quality gate passes and the final UI is visually verified.
+- [x] A signed-in user can manage the complete board manually or through chat.
+- [x] AI board updates appear automatically and accurately without a page reload.
+- [x] Board and chat history persist across refresh and container restart.
+- [x] The app starts with the documented scripts and is ready for local use.
+- [x] Every automated quality gate passes and the final UI is visually verified.
+
+Final verification on 2026-08-30 passed 129 backend tests, 31 frontend tests, type checking, linting, static integration, a production Next.js export, a clean Docker image build, container health and secret-boundary checks, and all 8 applicable desktop/compact browser tests (4 additional project-specific cases were intentionally skipped). Desktop and compact screenshots were visually reviewed. Browser chat operations use deterministic response routing; the real OpenAI and Anthropic Structured Output boundary was separately verified live in Part 9.
 
 ## Requirements traceability
 
@@ -341,6 +353,6 @@ The MVP does not include registration, password reset, multiple boards per user,
 - Create, edit, delete, move, and reorder cards: Parts 3 and 6-7.
 - Dockerized local FastAPI + static Next.js app: Parts 2-3.
 - SQLite creation and persistence: Parts 5-7.
-- OpenRouter with `openai/gpt-oss-120b`: Part 8.
+- Direct OpenAI/Anthropic selection and fallback with `gpt-4o-mini` and Claude Haiku 4.5: Part 8.
 - Board-aware Structured Outputs and conversation history: Part 9.
 - AI chat sidebar and automatic board refresh: Part 10.

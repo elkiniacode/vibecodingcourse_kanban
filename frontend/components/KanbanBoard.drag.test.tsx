@@ -9,12 +9,14 @@ const dnd = vi.hoisted(() => ({
 const api = vi.hoisted(() => ({
   getBoard: vi.fn(),
   moveCard: vi.fn(),
+  getChatHistory: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/api")>(),
   getBoard: api.getBoard,
   moveCard: api.moveCard,
+  getChatHistory: api.getChatHistory,
 }));
 
 vi.mock("@dnd-kit/core", async () => {
@@ -56,6 +58,7 @@ import { KanbanBoard } from "./KanbanBoard";
 beforeEach(() => {
   vi.clearAllMocks();
   dnd.onDragEnd = null;
+  api.getChatHistory.mockResolvedValue({ messages: [] });
 });
 
 describe("KanbanBoard drag completion", () => {

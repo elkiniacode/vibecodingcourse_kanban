@@ -9,7 +9,7 @@ from hmac import compare_digest
 from pathlib import Path
 from secrets import token_bytes
 from sqlite3 import Connection, IntegrityError, Row, connect
-from typing import Iterator
+from typing import Any, Iterator, Sequence
 from uuid import uuid4
 
 
@@ -128,6 +128,10 @@ class PositionConflict(Exception):
 
 
 class DatabaseConflict(Exception):
+    pass
+
+
+class AIInvalidOperation(Exception):
     pass
 
 
@@ -278,6 +282,103 @@ class Database:
             ],
         }
 
+    def get_recent_chat_messages(self, user_id: str, limit: int) -> list[dict[str, Any]]:
+        with self.connection() as connection:
+            rows = connection.execute(
+                """
+                SELECT role, content, sequence
+                FROM chat_messages
+                WHERE user_id = ?
+                ORDER BY sequence DESC
+                LIMIT ?
+                """,
+                (user_id, limit),
+            ).fetchall()
+        return [dict(row) for row in reversed(rows)]
+
+    def apply_ai_response(
+        self,
+        user_id: str,
+        operations: Sequence[Any],
+        *,
+        user_message: str,
+        assistant_message: str,
+    ) -> list[str]:
+        summaries: list[str] = []
+        with self.transaction() as connection:
+            for index, operation in enumerate(operations):
+                try:
+                    if operation.type == "create_card":
+                        card_id = self._create_card(
+                            connection,
+                            user_id,
+                            operation.column_id,
+                            operation.title,
+                            operation.details,
+                            operation.position,
+                        )
+                        column_title = self._column_title(connection, operation.column_id)
+                        summaries.append(f'Created "{operation.title}" in "{column_title}".')
+                    elif operation.type == "edit_card":
+                        self._edit_card(
+                            connection,
+                            user_id,
+                            operation.card_id,
+                            title=operation.title,
+                            details=operation.details,
+                        )
+                        title = connection.execute(
+                            "SELECT title FROM cards WHERE id = ?", (operation.card_id,)
+                        ).fetchone()["title"]
+                        summaries.append(f'Updated "{title}".')
+                    elif operation.type == "move_card":
+                        self._move_card(
+                            connection,
+                            user_id,
+                            operation.card_id,
+                            operation.column_id,
+                            operation.position,
+                        )
+                        row = connection.execute(
+                            """
+                            SELECT cards.title, board_columns.title AS column_title
+                            FROM cards
+                            JOIN board_columns ON board_columns.id = cards.column_id
+                            WHERE cards.id = ?
+                            """,
+                            (operation.card_id,),
+                        ).fetchone()
+                        summaries.append(
+                            f'Moved "{row["title"]}" to "{row["column_title"]}" '
+                            f'at position {operation.position + 1}.'
+                        )
+                    else:
+                        raise AIInvalidOperation("Unsupported AI operation.")
+                except (RecordNotFound, PositionConflict) as error:
+                    raise AIInvalidOperation(
+                        f"AI operation {index + 1} does not match the current board."
+                    ) from error
+
+            sequence = connection.execute(
+                """
+                SELECT COALESCE(MAX(sequence), -1) + 1
+                FROM chat_messages
+                WHERE user_id = ?
+                """,
+                (user_id,),
+            ).fetchone()[0]
+            connection.executemany(
+                """
+                INSERT INTO chat_messages (id, user_id, role, content, sequence)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                [
+                    (str(uuid4()), user_id, "user", user_message, sequence),
+                    (str(uuid4()), user_id, "assistant", assistant_message, sequence + 1),
+                ],
+            )
+        return summaries
+
     def rename_column(self, user_id: str, column_id: str, title: str) -> None:
         with self.transaction() as connection:
             self._owned_column(connection, user_id, column_id)
@@ -287,35 +388,20 @@ class Database:
             )
 
     def create_card(self, user_id: str, column_id: str, title: str, details: str) -> str:
-        card_id = str(uuid4())
         with self.transaction() as connection:
-            self._owned_column(connection, user_id, column_id)
             position = connection.execute(
                 "SELECT COUNT(*) FROM cards WHERE column_id = ?", (column_id,)
             ).fetchone()[0]
-            connection.execute(
-                "INSERT INTO cards (id, column_id, title, details, position) VALUES (?, ?, ?, ?, ?)",
-                (card_id, column_id, title, details, position),
+            return self._create_card(
+                connection, user_id, column_id, title, details, position
             )
-        return card_id
 
     def edit_card(
         self, user_id: str, card_id: str, *, title: str | None, details: str | None
     ) -> None:
         with self.transaction() as connection:
-            self._owned_card(connection, user_id, card_id)
-            assignments: list[str] = []
-            values: list[str] = []
-            if title is not None:
-                assignments.append("title = ?")
-                values.append(title)
-            if details is not None:
-                assignments.append("details = ?")
-                values.append(details)
-            assignments.append("updated_at = ?")
-            values.extend([utc_now(), card_id])
-            connection.execute(
-                f"UPDATE cards SET {', '.join(assignments)} WHERE id = ?", values
+            self._edit_card(
+                connection, user_id, card_id, title=title, details=details
             )
 
     def delete_card(self, user_id: str, card_id: str) -> None:
@@ -328,31 +414,93 @@ class Database:
 
     def move_card(self, user_id: str, card_id: str, target_column_id: str, position: int) -> None:
         with self.transaction() as connection:
-            card = self._owned_card(connection, user_id, card_id)
-            source_column_id = card["column_id"]
-            source_board_id = card["board_id"]
-            target = self._owned_column(connection, user_id, target_column_id)
-            if target["board_id"] != source_board_id:
-                raise RecordNotFound("Column")
+            self._move_card(connection, user_id, card_id, target_column_id, position)
 
-            source_ids = self._card_ids(connection, source_column_id)
-            source_ids.remove(card_id)
-            if source_column_id == target_column_id:
-                if position > len(source_ids):
-                    raise PositionConflict
-                source_ids.insert(position, card_id)
-                final_orders = {source_column_id: source_ids}
-            else:
-                target_ids = self._card_ids(connection, target_column_id)
-                if position > len(target_ids):
-                    raise PositionConflict
-                target_ids.insert(position, card_id)
-                final_orders = {source_column_id: source_ids, target_column_id: target_ids}
+    def _create_card(
+        self,
+        connection: Connection,
+        user_id: str,
+        column_id: str,
+        title: str,
+        details: str,
+        position: int,
+    ) -> str:
+        self._owned_column(connection, user_id, column_id)
+        card_ids = self._card_ids(connection, column_id)
+        if position > len(card_ids):
+            raise PositionConflict
+        card_id = str(uuid4())
+        connection.execute(
+            "INSERT INTO cards (id, column_id, title, details, position) VALUES (?, ?, ?, ?, ?)",
+            (card_id, column_id, title, details, len(card_ids)),
+        )
+        card_ids.insert(position, card_id)
+        self._write_order(connection, {column_id: card_ids})
+        return card_id
 
-            self._write_order(connection, final_orders)
-            connection.execute(
-                "UPDATE cards SET updated_at = ? WHERE id = ?", (utc_now(), card_id)
-            )
+    def _edit_card(
+        self,
+        connection: Connection,
+        user_id: str,
+        card_id: str,
+        *,
+        title: str | None,
+        details: str | None,
+    ) -> None:
+        self._owned_card(connection, user_id, card_id)
+        assignments: list[str] = []
+        values: list[str] = []
+        if title is not None:
+            assignments.append("title = ?")
+            values.append(title)
+        if details is not None:
+            assignments.append("details = ?")
+            values.append(details)
+        assignments.append("updated_at = ?")
+        values.extend([utc_now(), card_id])
+        connection.execute(
+            f"UPDATE cards SET {', '.join(assignments)} WHERE id = ?", values
+        )
+
+    def _move_card(
+        self,
+        connection: Connection,
+        user_id: str,
+        card_id: str,
+        target_column_id: str,
+        position: int,
+    ) -> None:
+        card = self._owned_card(connection, user_id, card_id)
+        source_column_id = card["column_id"]
+        source_board_id = card["board_id"]
+        target = self._owned_column(connection, user_id, target_column_id)
+        if target["board_id"] != source_board_id:
+            raise RecordNotFound("Column")
+
+        source_ids = self._card_ids(connection, source_column_id)
+        source_ids.remove(card_id)
+        if source_column_id == target_column_id:
+            if position > len(source_ids):
+                raise PositionConflict
+            source_ids.insert(position, card_id)
+            final_orders = {source_column_id: source_ids}
+        else:
+            target_ids = self._card_ids(connection, target_column_id)
+            if position > len(target_ids):
+                raise PositionConflict
+            target_ids.insert(position, card_id)
+            final_orders = {source_column_id: source_ids, target_column_id: target_ids}
+
+        self._write_order(connection, final_orders)
+        connection.execute(
+            "UPDATE cards SET updated_at = ? WHERE id = ?", (utc_now(), card_id)
+        )
+
+    @staticmethod
+    def _column_title(connection: Connection, column_id: str) -> str:
+        return connection.execute(
+            "SELECT title FROM board_columns WHERE id = ?", (column_id,)
+        ).fetchone()["title"]
 
     def _seed(self, connection: Connection) -> None:
         user_id = str(uuid4())

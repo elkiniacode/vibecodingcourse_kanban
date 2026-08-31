@@ -25,6 +25,24 @@ export interface Board {
   columns: BoardColumn[];
 }
 
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  sequence: number;
+}
+
+export interface ChatHistory {
+  messages: ChatMessage[];
+}
+
+export interface ChatResponse {
+  message: string;
+  appliedOperations: string[];
+  board: Board;
+  provider: string;
+  model: string;
+}
+
 interface ApiErrorBody {
   detail?: string;
 }
@@ -111,5 +129,16 @@ export function moveCard(cardId: string, columnId: string, position: number): Pr
   return request<Board>(`/api/cards/${cardId}/move`, {
     method: "POST",
     body: JSON.stringify({ columnId, position }),
+  });
+}
+
+export function getChatHistory(signal?: AbortSignal): Promise<ChatHistory> {
+  return request<ChatHistory>("/api/chat/history", { signal });
+}
+
+export function sendChatMessage(message: string): Promise<ChatResponse> {
+  return request<ChatResponse>("/api/chat", {
+    method: "POST",
+    body: JSON.stringify({ message }),
   });
 }

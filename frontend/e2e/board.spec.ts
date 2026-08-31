@@ -38,6 +38,7 @@ test("persists the complete manual board workflow without browser errors", async
   await page.getByLabel("Password").fill("password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Product roadmap" })).toBeVisible();
+  await expect(page.getByText("Product team \u00b7 Q3", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add task" })).toHaveCount(5);
 
   expect(page.url()).not.toContain("password");
@@ -62,7 +63,7 @@ test("persists the complete manual board workflow without browser errors", async
 
   await firstColumn.getByRole("button", { name: "Add task" }).click();
   await page.getByPlaceholder("What needs doing?").fill(createdTitle);
-  await page.getByPlaceholder("Add a little contextâ€¦").fill("Created through the persistent browser workflow.");
+  await page.getByPlaceholder("Add a little context\u2026").fill("Created through the persistent browser workflow.");
   await firstColumn.locator("form.add-card-form").getByRole("button", { name: "Add task" }).click();
   await expect(firstColumn.getByText(createdTitle)).toBeVisible();
   await page.reload();

@@ -47,7 +47,8 @@ describe("AuthenticatedApp", () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ detail: "Authentication is required." }, 401))
       .mockResolvedValueOnce(jsonResponse({ username: "user" }))
-      .mockResolvedValueOnce(jsonResponse(makeBoard())));
+      .mockResolvedValueOnce(jsonResponse(makeBoard()))
+      .mockResolvedValueOnce(jsonResponse({ messages: [] })));
     render(<AuthenticatedApp />);
     await screen.findByRole("heading", { name: "Sign in to your workspace" });
 
@@ -64,6 +65,7 @@ describe("AuthenticatedApp", () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ username: "user" }))
       .mockResolvedValueOnce(jsonResponse(makeBoard()))
+      .mockResolvedValueOnce(jsonResponse({ messages: [] }))
       .mockResolvedValueOnce(new Response(null, { status: 204 })));
     render(<AuthenticatedApp />);
 
@@ -77,7 +79,8 @@ describe("AuthenticatedApp", () => {
   it("returns to login when an API request reports an expired session", async () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(jsonResponse({ username: "user" }))
-      .mockResolvedValueOnce(jsonResponse(makeBoard())));
+      .mockResolvedValueOnce(jsonResponse(makeBoard()))
+      .mockResolvedValueOnce(jsonResponse({ messages: [] })));
     render(<AuthenticatedApp />);
     await screen.findByRole("heading", { name: "Product roadmap" });
 

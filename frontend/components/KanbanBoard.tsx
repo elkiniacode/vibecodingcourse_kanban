@@ -12,7 +12,7 @@ import {
   closestCorners,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { AlertCircle, LayoutDashboard, LogOut, RefreshCw } from "lucide-react";
+import { AlertCircle, LayoutDashboard, LogOut, MessageSquare, RefreshCw } from "lucide-react";
 import {
   ApiError,
   createCard,
@@ -24,6 +24,7 @@ import {
 } from "@/lib/api";
 import { boardReducer, findColumnId, type BoardState, type Card } from "@/lib/board";
 import { BoardColumn } from "./BoardColumn";
+import { ChatSidebar } from "./ChatSidebar";
 import { EditCardDialog } from "./EditCardDialog";
 import { TaskCard } from "./TaskCard";
 
@@ -47,8 +48,13 @@ export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
   const [pending, setPending] = useState(false);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
   const [editingCard, setEditingCard] = useState<Card | null>(null);
+  const [chatOpen, setChatOpen] = useState(() => (
+    typeof window === "undefined" || !window.matchMedia?.("(max-width: 780px)").matches
+  ));
+  const [chatAutoFocus, setChatAutoFocus] = useState(false);
   const pendingRef = useRef(false);
   const editTrigger = useRef<HTMLButtonElement | null>(null);
+  const chatTrigger = useRef<HTMLButtonElement | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }));
 
   async function load(signal?: AbortSignal) {
@@ -104,6 +110,21 @@ export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
   function closeEditor() {
     setEditingCard(null);
     requestAnimationFrame(() => editTrigger.current?.focus());
+  }
+
+  function closeChat() {
+    setChatOpen(false);
+    setChatAutoFocus(false);
+    requestAnimationFrame(() => chatTrigger.current?.focus());
+  }
+
+  function toggleChat() {
+    if (chatOpen) {
+      closeChat();
+      return;
+    }
+    setChatAutoFocus(true);
+    setChatOpen(true);
   }
 
   function handleDragStart(event: DragStartEvent) {
@@ -166,6 +187,19 @@ export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
         <div className="topbar-actions" aria-label="Current user">
           <span className="signed-in-user">Signed in as {username}</span>
           <span className="avatar">{username.slice(0, 2).toUpperCase()}</span>
+          {!loading && board ? (
+            <button
+              ref={chatTrigger}
+              className="chat-toggle"
+              type="button"
+              onClick={toggleChat}
+              aria-expanded={chatOpen}
+              aria-controls="board-assistant"
+            >
+              <MessageSquare size={15} />
+              {chatOpen ? "Hide AI" : "Ask AI"}
+            </button>
+          ) : null}
           <button className="logout-button" type="button" onClick={onLogout} disabled={pending}>
             <LogOut size={15} />
             Sign out
@@ -181,7 +215,7 @@ export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
         {topbar}
         <section className="board-state" aria-live="polite">
           <span className="loading-mark"><LayoutDashboard size={24} /></span>
-          <p>Loading your boardâ€¦</p>
+          <p>{"Loading your board\u2026"}</p>
         </section>
       </main>
     );
@@ -205,53 +239,70 @@ export function KanbanBoard({ username, onLogout }: KanbanBoardProps = {}) {
   return (
     <main className="app-shell" aria-busy={pending}>
       {topbar}
-      <section className="board-heading" id="board">
-        <div>
-          <p className="eyebrow">Product team Â· Q3</p>
-          <h1>{board.title}</h1>
-          <p className="subtitle">Shape the work that moves the product forward.</p>
-        </div>
-        <div className="board-meta">
-          <span className="status-dot" />
-          <span>{board.columns.reduce((sum, column) => sum + column.cards.length, 0)} active tasks</span>
-        </div>
-      </section>
+      <div className={`workspace${chatOpen ? " chat-is-open" : ""}`}>
+        <div className="board-pane">
+          <section className="board-heading" id="board">
+            <div>
+              <p className="eyebrow">Product team &middot; Q3</p>
+              <h1>{board.title}</h1>
+              <p className="subtitle">Shape the work that moves the product forward.</p>
+            </div>
+            <div className="board-meta">
+              <span className="status-dot" />
+              <span>{board.columns.reduce((sum, column) => sum + column.cards.length, 0)} active tasks</span>
+            </div>
+          </section>
 
-      {mutationError ? (
-        <div className="board-error" role="alert">
-          <AlertCircle size={17} />
-          <span>{mutationError}</span>
-          <button type="button" onClick={() => setMutationError(null)}>Dismiss</button>
-        </div>
-      ) : null}
+          {mutationError ? (
+            <div className="board-error" role="alert">
+              <AlertCircle size={17} />
+              <span>{mutationError}</span>
+              <button type="button" onClick={() => setMutationError(null)}>Dismiss</button>
+            </div>
+          ) : null}
 
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCorners}
-        onDragStart={handleDragStart}
-        onDragEnd={handleDragEnd}
-        onDragCancel={() => setActiveCardId(null)}
-      >
-        <section className="board" aria-label={`${board.title} Kanban board`}>
-          {board.columns.map((column, index) => (
-            <SortableContext key={column.id} items={column.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
-              <BoardColumn
-                column={column}
-                columnIndex={index}
-                disabled={pending}
-                onRename={(title) => persist("rename that column", () => renameColumn(column.id, title))}
-                onCreate={(title, details) => persist("create that task", () => createCard(column.id, title, details))}
-                onDelete={(cardId) => void persist("delete that task", () => deleteCard(cardId))}
-                onEdit={(card, trigger) => {
-                  editTrigger.current = trigger;
-                  setEditingCard(card);
-                }}
-              />
-            </SortableContext>
-          ))}
-        </section>
-        <DragOverlay>{activeCard ? <TaskCard card={activeCard} overlay /> : null}</DragOverlay>
-      </DndContext>
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCorners}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setActiveCardId(null)}
+          >
+            <section className="board" aria-label={`${board.title} Kanban board`}>
+              {board.columns.map((column, index) => (
+                <SortableContext key={column.id} items={column.cards.map((card) => card.id)} strategy={verticalListSortingStrategy}>
+                  <BoardColumn
+                    column={column}
+                    columnIndex={index}
+                    disabled={pending}
+                    onRename={(title) => persist("rename that column", () => renameColumn(column.id, title))}
+                    onCreate={(title, details) => persist("create that task", () => createCard(column.id, title, details))}
+                    onDelete={(cardId) => void persist("delete that task", () => deleteCard(cardId))}
+                    onEdit={(card, trigger) => {
+                      editTrigger.current = trigger;
+                      setEditingCard(card);
+                    }}
+                  />
+                </SortableContext>
+              ))}
+            </section>
+            <DragOverlay>{activeCard ? <TaskCard card={activeCard} overlay /> : null}</DragOverlay>
+          </DndContext>
+        </div>
+
+        {chatOpen ? (
+          <div id="board-assistant" className="chat-region">
+            <button className="chat-backdrop" type="button" onClick={closeChat} aria-label="Dismiss AI assistant" />
+            <ChatSidebar
+              autoFocus={chatAutoFocus}
+              disabled={pending}
+              onBoardChange={setBoard}
+              onClose={closeChat}
+              onPendingChange={setPending}
+            />
+          </div>
+        ) : null}
+      </div>
 
       {editingCard ? (
         <EditCardDialog

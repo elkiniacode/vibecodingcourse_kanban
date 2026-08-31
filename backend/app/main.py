@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request, status
@@ -7,16 +8,30 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from .auth import router as auth_router
 from .board import router as board_router
+from .chat import router as chat_router
+from .ai import create_ai_router
 from .config import Settings
 from .database import Database, DatabaseConflict, PositionConflict, RecordNotFound
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     app_settings = settings or Settings.from_env()
-    app = FastAPI(title="Flowboard API")
+    ai_router = create_ai_router(
+        openai_api_key=app_settings.openai_api_key,
+        anthropic_api_key=app_settings.anthropic_api_key,
+        provider_order=app_settings.ai_provider_order,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        ai_router.close()
+
+    app = FastAPI(title="Flowboard API", lifespan=lifespan)
     app.state.settings = app_settings
     app.state.database = Database(app_settings.database_path)
     app.state.database.initialize()
+    app.state.ai_router = ai_router
     app.add_middleware(
         SessionMiddleware,
         secret_key=app_settings.session_secret,
@@ -53,6 +68,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(board_router)
+    app.include_router(chat_router)
     mount_frontend(app, app_settings.static_dir)
     return app
 

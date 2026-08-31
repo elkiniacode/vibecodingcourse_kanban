@@ -128,7 +128,7 @@ export function BoardColumn({
               value={details}
               onChange={(event) => setDetails(event.target.value)}
               maxLength={280}
-              placeholder="Add a little contextâ€¦"
+              placeholder={"Add a little context\u2026"}
               rows={3}
               disabled={disabled}
             />
@@ -139,7 +139,7 @@ export function BoardColumn({
               <X size={16} /> Cancel
             </button>
             <button className="submit-button" type="submit" disabled={disabled}>
-              {disabled ? "Savingâ€¦" : "Add task"}
+              {disabled ? "Saving\u2026" : "Add task"}
             </button>
           </div>
         </form>
